@@ -527,11 +527,11 @@ export default function FrostedHand3D({ onZoomChange }) {
       const breathingY = Math.sin(t * 1.4) * 0.012;
 
       uniforms.uHandOffset.value.x +=
-        (state.targetX + tremorX - uniforms.uHandOffset.value.x) * 0.12;
+        (state.targetX + tremorX - uniforms.uHandOffset.value.x) * 0.085;
       uniforms.uHandOffset.value.y +=
-        (state.targetY + breathingY - uniforms.uHandOffset.value.y) * 0.12;
+        (state.targetY + breathingY - uniforms.uHandOffset.value.y) * 0.085;
       uniforms.uHandRotation.value +=
-        (state.targetRot - uniforms.uHandRotation.value) * 0.1;
+        (state.targetRot - uniforms.uHandRotation.value) * 0.075;
 
       uniforms.uZoom.value = state.proximity;
       uniforms.uHandScale.value = 0.96 + state.proximity * 0.14;
