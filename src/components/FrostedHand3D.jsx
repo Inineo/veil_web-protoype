@@ -289,9 +289,12 @@ const fragmentShader = /* glsl */ `
 
     // Smooth rubbed-condensation trail from uWipeMap + fine horizontal wipe streaks
     float rawWipe = texture2D(uWipeMap, vUv).r;
-    float rubbed = smoothstep(0.05, 0.88, rawWipe);
-    float hStreaks = noise(vec2(vUv.x * 10.0, vUv.y * 36.0));
-    float rubPattern = mix(1.0, 0.55 + 0.6 * hStreaks, rubbed);
+    float rubbed = smoothstep(0.03, 0.72, rawWipe);
+    float hStreaks = noise(vec2(vUv.x * 12.0, vUv.y * 58.0));
+    float streakCoverage = noise(vec2(vUv.x * 4.0 + 2.7, vUv.y * 26.0));
+    float streakRow = smoothstep(0.38, 0.62, streakCoverage);
+    float streakPattern = mix(1.0, 0.72 + 0.48 * hStreaks, streakRow);
+    float rubPattern = mix(1.0, streakPattern, rubbed);
     float rubbedEffective = clamp(rubbed * rubPattern, 0.0, 1.0);
     float dropStay = 1.0 - rubbedEffective * 0.92;
 
@@ -321,7 +324,7 @@ const fragmentShader = /* glsl */ `
       float armDepth = smoothstep(0.06, 0.46, uv.y);
 
       // Wet trails & rubbed path clear condensation blur over the hand (still softly frosted)
-      float wetClarity = wetMask * 0.22 + rubbedEffective * 0.42;
+      float wetClarity = wetMask * 0.22 + rubbedEffective * 0.62;
       float proximity = mix(0.32, 1.0, uZoom);
       float localSharpness = clamp(contact * (0.55 + 0.45 * uZoom) + mix(0.10, 0.42, uZoom) + wetClarity, 0.0, 1.0);
       localSharpness *= armDepth;
@@ -352,7 +355,7 @@ const fragmentShader = /* glsl */ `
     float dropLayerShadow = smoothstep(0.006, 0.06, -dropLayerRefract.y) * dropLayerEdge;
 
     // Cool translucent condensation mist on the glass that clears away with horizontal streaks where rubbed
-    float mistFilm = 0.22 * (1.0 - rubbedEffective * 0.94);
+    float mistFilm = 0.22 * (1.0 - rubbedEffective * 0.99);
 
     vec3 glassColor = handColor;
     float glassAlpha = handAlpha;
@@ -575,14 +578,14 @@ export default function FrostedHand3D({ onZoomChange }) {
           ];
           wipeCtx.filter = 'none';
           wipeCtx.globalAlpha = Math.min(1.0, state.proximity);
-          wipeCtx.lineWidth = 1.4;
+          wipeCtx.lineWidth = 0.9;
           wipeCtx.lineCap = 'round';
           streakOffsets.forEach(([ox, oy, opacity]) => {
             const sx = ox * handW;
             const sy = oy * handH;
-            wipeCtx.strokeStyle = `rgba(255, 255, 255, ${Math.min(0.55, state.proximity * opacity).toFixed(2)})`;
+            wipeCtx.strokeStyle = `rgba(255, 255, 255, ${Math.min(0.9, state.proximity * opacity).toFixed(2)})`;
             wipeCtx.beginPath();
-            wipeCtx.moveTo(sx - dx * 1.15, sy + dy * 0.3);
+            wipeCtx.moveTo(sx - dx * 1.8, sy + dy * 0.45);
             wipeCtx.lineTo(sx, sy);
             wipeCtx.stroke();
           });
