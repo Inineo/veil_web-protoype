@@ -149,7 +149,7 @@ const fragmentShader = /* glsl */ `
     uv.y += colShift;
     id = floor(uv * grid);
     vec3 n = N13(id.x * 35.2 + id.y * 2376.1);
-    float activeDrop = step(0.88, n.z);
+    float activeDrop = step(0.62, n.z);
 
     vec2 st = fract(uv * grid) - vec2(0.5, 0.0);
     float x = n.x - 0.5;
@@ -213,7 +213,12 @@ const fragmentShader = /* glsl */ `
     float drop = smoothstep(size, 0.0, d);
     // Fade the bead before the next randomly placed bead appears; static drops have no trail.
     float fade = 1.0 - smoothstep(0.62, 0.78, ti);
-    float exists = step(density, fract(n.x * 17.3 + n.y * 11.9)) * step(0.28, n.z);
+    // Alternate active cells to keep beads spaced apart; offset the second layer's pattern.
+    float layerOffset = step(16.0, scale);
+    float spacingCell = mod(id.x + id.y + layerOffset, 2.0);
+    float spacingMask = step(0.5, spacingCell);
+    float exists = step(density, fract(n.x * 17.3 + n.y * 11.9))
+      * step(0.28, n.z) * spacingMask;
     float mask = drop * fade * exists;
     vec2 offs = (gv - dropPos) * drop * 3.2 * fade * exists;
     return vec3(offs, mask);
@@ -228,7 +233,7 @@ const fragmentShader = /* glsl */ `
     float speed = 1.9 + n.x * 1.2;
     float y = fract(st.y * 2.4 + t * speed + n.y);
     float line = smoothstep(0.28, 0.0, abs(fract(st.x) - 0.5)) * smoothstep(0.0, 0.12, y) * smoothstep(0.32, 0.12, y);
-    return line * step(0.95, n.z);
+    return line * step(0.90, n.z);
   }
 
   vec2 toHandUv(vec2 screenUv, vec2 handAspect) {
@@ -261,8 +266,8 @@ const fragmentShader = /* glsl */ `
     vec3 drops1 = dropLayer(aspectUv * 1.35, dropTime);
     vec3 drops2 = dropLayer(aspectUv * 2.15 + 1.37, dropTime * 1.18);
     // Compensate for the taller rows so the on-screen bead count stays familiar.
-    vec3 sDrops1 = staticDrops(aspectUv, t, 12.0, 0.56);
-    vec3 sDrops2 = staticDrops(aspectUv + 0.41, t * 0.85, 22.0, 0.68);
+    vec3 sDrops1 = staticDrops(aspectUv, t, 12.0, 0.35);
+    vec3 sDrops2 = staticDrops(aspectUv + 0.41, t * 0.85, 22.0, 0.50);
 
     // Smooth rubbed-condensation trail from uWipeMap + fine horizontal wipe streaks
     float rawWipe = texture2D(uWipeMap, vUv).r;
@@ -279,7 +284,7 @@ const fragmentShader = /* glsl */ `
     float staticDropMask = clamp(sDrops1.z * 0.5 + sDrops2.z * 0.35, 0.0, 1.0) * dropStay;
     vec2 rainRefract = dropLayerRefract + staticDropRefract;
     float wetMask = clamp(dropLayerMask + staticDropMask, 0.0, 1.0);
-    float streak = 0.0;
+    float streak = rainStreaks(aspectUv, uTime * 0.55);
 
     vec2 handAspect = vec2(0.76, 0.96);
     vec2 uv = toHandUv(vUv, handAspect) + rainRefract * 0.032;
@@ -335,10 +340,10 @@ const fragmentShader = /* glsl */ `
     float glassAlpha = handAlpha;
 
     float dropGlint = max(staticDropGlint, dropLayerGlint);
-    vec3 dropletTone = mix(vec3(0.09, 0.11, 0.14), vec3(1.0, 1.0, 1.0), dropGlint);
+    vec3 dropletTone = mix(vec3(0.09, 0.11, 0.14), vec3(1.0, 1.0, 1.0), max(dropGlint, streak));
     float staticDropAlpha = staticDropShadow * 0.42 + staticDropGlint * 0.72 + staticDropMask * 0.42;
     float dropLayerAlpha = dropLayerShadow * 0.34 + dropLayerGlint * 0.56 + dropLayerMask * 0.12;
-    float dropletAlpha = staticDropAlpha + dropLayerAlpha + streak * 0.045;
+    float dropletAlpha = staticDropAlpha + dropLayerAlpha + streak * 0.12;
 
     vec3 finalColor = mix(glassColor, dropletTone, clamp(dropletAlpha * (1.0 - handAlpha * 0.3), 0.0, 1.0));
     finalColor = mix(finalColor, vec3(0.84, 0.87, 0.90), mistFilm * (1.0 - handAlpha * 0.85));
