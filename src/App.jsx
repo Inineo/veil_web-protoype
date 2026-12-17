@@ -68,51 +68,55 @@ export default function App() {
 
       <section className="hero-section" aria-labelledby="hero-title">
         <main className="hero-copy">
-          <span className="hero-kicker">Behind the glass</span>
-          <h1 id="hero-title">Veil</h1>
-          <p>A quiet space between presence and obscurity.</p>
+          <span className="hero-kicker" data-hand-text="Behind the glass">Behind the glass</span>
+          <h1 id="hero-title" data-hand-text="Veil">Veil</h1>
+          <p data-hand-text="A quiet space between presence and obscurity.">A quiet space between presence and obscurity.</p>
         </main>
-        <div className="scroll-cue">Scroll to discover</div>
+        <div className="scroll-cue" data-hand-text="Scroll to discover">Scroll to discover</div>
       </section>
 
       <section className="story-section" aria-label="Tentang Veil">
         <header className="story-heading">
-          <span className="story-kicker">A study in interaction</span>
-          <h2>Di antara sentuhan<br />dan sesuatu yang samar.</h2>
+          <span className="story-kicker" data-hand-text="A study in interaction">A study in interaction</span>
+          <h2><span data-hand-text="Di antara sentuhan">Di antara sentuhan</span><br /><span data-hand-text="dan sesuatu yang samar.">dan sesuatu yang samar.</span></h2>
         </header>
 
         <article className="story-row">
           <div className="story-main">
-            <div className="story-label"><span>01</span><span>STACK</span></div>
+            <div className="story-label"><span data-hand-text="01">01</span><span data-hand-text="STACK">STACK</span></div>
             <div className="story-copy">
-              <h3>Teknologi di balik permukaan.</h3>
-              <p>React dan Vite menjaga pengalaman tetap ringan. Three.js dan shader GLSL membentuk kaca, embun, distorsi, serta tetesan air secara real time. GSAP menghaluskan gerak antarmuka.</p>
-              <p className="story-meta">REACT · VITE · THREE.JS · GLSL · GSAP</p>
+              <h3 data-hand-text="Teknologi di balik permukaan.">Teknologi di balik permukaan.</h3>
+              <p data-hand-text="React dan Vite menjaga pengalaman tetap ringan. Three.js dan shader GLSL membentuk kaca, embun, distorsi, serta tetesan air secara real time. GSAP menghaluskan gerak antarmuka.">React dan Vite menjaga pengalaman tetap ringan. Three.js dan shader GLSL membentuk kaca, embun, distorsi, serta tetesan air secara real time. GSAP menghaluskan gerak antarmuka.</p>
+              <p className="story-meta" data-hand-text="REACT · VITE · THREE.JS · GLSL · GSAP">REACT · VITE · THREE.JS · GLSL · GSAP</p>
             </div>
           </div>
         </article>
 
         <article className="story-row story-row-reverse">
           <div className="story-main">
-            <div className="story-label"><span>02</span><span>FITUR</span></div>
+            <div className="story-label"><span data-hand-text="02">02</span><span data-hand-text="FITUR">FITUR</span></div>
             <div className="story-copy">
-              <h3>Permukaan yang merespons.</h3>
-              <p>Siluet tangan bergerak di balik kaca buram. Tetesan meluncur di permukaan, sementara usapan jari dan telapak perlahan membuka pandangan.</p>
+              <h3 data-hand-text="Permukaan yang merespons.">Permukaan yang merespons.</h3>
+              <p data-hand-text="Siluet tangan bergerak di balik kaca buram. Tetesan meluncur di permukaan, sementara usapan jari dan telapak perlahan membuka pandangan.">Siluet tangan bergerak di balik kaca buram. Tetesan meluncur di permukaan, sementara usapan jari dan telapak perlahan membuka pandangan.</p>
             </div>
           </div>
         </article>
 
         <article className="story-row">
           <div className="story-main">
-            <div className="story-label"><span>03</span><span>USE CASE</span></div>
+            <div className="story-label"><span data-hand-text="03">03</span><span data-hand-text="USE CASE">USE CASE</span></div>
             <div className="story-copy">
-              <h3>Ruang untuk bercerita.</h3>
-              <p>Veil dapat menjadi konsep landing page produk, portofolio kreatif, instalasi digital, atau cerita interaktif yang membangun rasa ingin tahu sebelum mengungkap isinya.</p>
+              <h3 data-hand-text="Ruang untuk bercerita.">Ruang untuk bercerita.</h3>
+              <p data-hand-text="Veil dapat menjadi konsep landing page produk, portofolio kreatif, instalasi digital, atau cerita interaktif yang membangun rasa ingin tahu sebelum mengungkap isinya.">Veil dapat menjadi konsep landing page produk, portofolio kreatif, instalasi digital, atau cerita interaktif yang membangun rasa ingin tahu sebelum mengungkap isinya.</p>
             </div>
           </div>
         </article>
 
-        <footer className="story-footer"><span>VEIL</span><span>AN INTERACTIVE STUDY IN PRESENCE &amp; OBSCURITY</span></footer>
+        <footer className="story-footer">
+          <span data-hand-text="VEIL">VEIL</span>
+          <span data-hand-text="AN INTERACTIVE STUDY IN PRESENCE &amp; OBSCURITY">AN INTERACTIVE STUDY IN PRESENCE &amp; OBSCURITY</span>
+          <span data-hand-text="MADE BY KIBI — FIGRIAONE">MADE BY KIBI — FIGRIAONE</span>
+        </footer>
       </section>
     </div>
   );

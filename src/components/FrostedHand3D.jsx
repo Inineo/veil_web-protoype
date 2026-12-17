@@ -417,6 +417,9 @@ export default function FrostedHand3D({ onZoomChange }) {
 
     let handTexture = null;
     let palmWipeImage = null;
+    const pageRoot = container.closest('.veil-page');
+    const handTextEntries = [];
+    let handMaskSvg = null;
     let isDisposed = false;
     const img = new Image();
     img.src = handRefImg;
@@ -424,6 +427,43 @@ export default function FrostedHand3D({ onZoomChange }) {
       if (isDisposed) return;
       handTexture = createHandTextureFromImage(img);
       palmWipeImage = createPalmWipeImage(img);
+      if (pageRoot) {
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const defs = document.createElementNS(svgNS, 'svg');
+        defs.setAttribute('aria-hidden', 'true');
+        Object.assign(defs.style, {
+          position: 'fixed',
+          left: '0',
+          top: '0',
+          width: '1px',
+          height: '1px',
+          overflow: 'hidden',
+          pointerEvents: 'none',
+        });
+        const defsNode = document.createElementNS(svgNS, 'defs');
+        const maskImageUrl = palmWipeImage.toDataURL();
+
+        pageRoot.querySelectorAll('[data-hand-text]').forEach((node, index) => {
+          const mask = document.createElementNS(svgNS, 'mask');
+          const maskId = `veil-hand-text-mask-${index}`;
+          mask.setAttribute('id', maskId);
+          mask.setAttribute('maskUnits', 'userSpaceOnUse');
+          mask.setAttribute('maskContentUnits', 'userSpaceOnUse');
+          mask.setAttribute('mask-type', 'alpha');
+
+          const image = document.createElementNS(svgNS, 'image');
+          image.setAttribute('href', maskImageUrl);
+          image.setAttribute('preserveAspectRatio', 'none');
+          mask.appendChild(image);
+          defsNode.appendChild(mask);
+          handTextEntries.push({ node, mask, image, maskId });
+          node.style.setProperty('--hand-silhouette-mask', `url(#${maskId})`);
+        });
+
+        defs.appendChild(defsNode);
+        pageRoot.appendChild(defs);
+        handMaskSvg = defs;
+      }
       uniforms.uHandMap.value = handTexture;
       uniforms.uHasMap.value = 1;
     };
@@ -536,6 +576,35 @@ export default function FrostedHand3D({ onZoomChange }) {
       uniforms.uZoom.value = state.proximity;
       uniforms.uHandScale.value = 0.96 + state.proximity * 0.14;
 
+      // Track the shader hand silhouette as an SVG alpha mask for the white text overlay.
+      if (handTextEntries.length > 0) {
+        const viewportHeight = window.innerHeight;
+        const handWidth = 0.76 * viewportHeight * uniforms.uHandScale.value;
+        const handHeight = 0.96 * viewportHeight * uniforms.uHandScale.value;
+        const handLeft = window.innerWidth * 0.5
+          + uniforms.uHandOffset.value.x * viewportHeight - handWidth * 0.5;
+        const handTop = viewportHeight * (1 - uniforms.uHandOffset.value.y - 0.96 * uniforms.uHandScale.value);
+        const pivotX = window.innerWidth * 0.5 + uniforms.uHandOffset.value.x * viewportHeight;
+        const pivotY = viewportHeight * (1 - uniforms.uHandOffset.value.y - 0.45);
+        const rotation = (-uniforms.uHandRotation.value * 180) / Math.PI;
+
+        handTextEntries.forEach(({ node, mask, image }) => {
+          const rect = node.getBoundingClientRect();
+          mask.setAttribute('x', '0');
+          mask.setAttribute('y', '0');
+          mask.setAttribute('width', `${rect.width}`);
+          mask.setAttribute('height', `${rect.height}`);
+          image.setAttribute('x', `${handLeft - rect.left}`);
+          image.setAttribute('y', `${handTop - rect.top}`);
+          image.setAttribute('width', `${handWidth}`);
+          image.setAttribute('height', `${handHeight}`);
+          image.setAttribute(
+            'transform',
+            `rotate(${rotation} ${pivotX - rect.left} ${pivotY - rect.top})`
+          );
+        });
+      }
+
       // Slowly re-condense rubbed mist without dropping downward (step every 4 frames avoids 8-bit stuck quantization)
       frameCount += 1;
       if (frameCount % 4 === 0) {
@@ -610,6 +679,7 @@ export default function FrostedHand3D({ onZoomChange }) {
       window.removeEventListener('pointercancel', handlePointerUp);
       window.removeEventListener('wheel', handleWheel);
       window.removeEventListener('resize', handleResize);
+      handMaskSvg?.remove();
       if (handTexture) handTexture.dispose();
       wipeTexture.dispose();
       material.dispose();

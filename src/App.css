@@ -40,6 +40,32 @@
   letter-spacing: 0.3em;
   text-transform: uppercase;
 }
+
+.hero-kicker,
+.story-kicker,
+.story-label span,
+.story-heading h2 span,
+.story-footer span {
+  display: inline-block;
+}
+
+[data-hand-text] { position: relative; }
+[data-hand-text]::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  display: block;
+  color: #fff;
+  content: attr(data-hand-text);
+  white-space: inherit;
+  pointer-events: none;
+  -webkit-mask-image: var(--hand-silhouette-mask, none);
+  mask-image: var(--hand-silhouette-mask, none);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+}
 .hero-kicker { margin-bottom: 20px; }
 .hero-copy h1 {
   margin: 0;
