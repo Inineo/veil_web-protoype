@@ -5,10 +5,14 @@ import handImg from './assets/hand.jpg';
 export default function App() {
   const containerRef = useRef(null);
   const handRef = useRef(null);
+  const imgRef = useRef(null);
   const glowRef = useRef(null);
   const contentRef = useRef(null);
 
   useEffect(() => {
+    const proximityState = { value: 0, scrollTarget: 0, isPressed: false };
+    const blurState = { px: 18 };
+
     const ctx = gsap.context(() => {
       // Entrance animation
       gsap.fromTo(
@@ -23,10 +27,9 @@ export default function App() {
         { opacity: 1, y: 0, duration: 1.2, delay: 0.4, ease: 'power2.out' }
       );
 
-      // Subtle breathing / floating motion
-      gsap.to(handRef.current, {
+      // Subtle breathing motion on the inner image
+      gsap.to(imgRef.current, {
         y: -10,
-        scale: 1.015,
         duration: 4.5,
         repeat: -1,
         yoyo: true,
@@ -34,26 +37,83 @@ export default function App() {
       });
     }, containerRef);
 
-    // Subtle mouse parallax using quickTo for zero-allocation 60fps updates
-    const handXTo = gsap.quickTo(handRef.current, 'x', { duration: 1.2, ease: 'power2.out' });
-    const handRotTo = gsap.quickTo(handRef.current, 'rotation', { duration: 1.2, ease: 'power2.out' });
-    const glowXTo = gsap.quickTo(glowRef.current, 'x', { duration: 1.4, ease: 'power2.out' });
-    const glowYTo = gsap.quickTo(glowRef.current, 'y', { duration: 1.4, ease: 'power2.out' });
+    // Zero-allocation quickTo setters for responsive mouse follow
+    const handXTo = gsap.quickTo(handRef.current, 'x', { duration: 0.45, ease: 'power2.out' });
+    const handYTo = gsap.quickTo(handRef.current, 'y', { duration: 0.45, ease: 'power2.out' });
+    const handRotTo = gsap.quickTo(handRef.current, 'rotation', { duration: 0.6, ease: 'power2.out' });
+    const glowXTo = gsap.quickTo(glowRef.current, 'x', { duration: 0.8, ease: 'power2.out' });
+    const glowYTo = gsap.quickTo(glowRef.current, 'y', { duration: 0.8, ease: 'power2.out' });
+
+    const applyProximity = (target) => {
+      const clamped = Math.max(0, Math.min(1, target));
+      proximityState.value = clamped;
+
+      const targetScale = 1 + clamped * 0.28;
+      const targetBlur = 18 - clamped * 12; // 18px -> 6px
+
+      gsap.to(handRef.current, {
+        scale: targetScale,
+        duration: 0.6,
+        ease: 'power2.out',
+        overwrite: 'auto',
+      });
+
+      gsap.to(blurState, {
+        px: targetBlur,
+        duration: 0.6,
+        ease: 'power2.out',
+        overwrite: 'auto',
+        onUpdate: () => {
+          if (imgRef.current) {
+            imgRef.current.style.filter = `contrast(2.8) brightness(1.35) blur(${blurState.px.toFixed(1)}px)`;
+          }
+        },
+      });
+    };
 
     const handleMouseMove = (e) => {
       const { innerWidth, innerHeight } = window;
-      const x = (e.clientX / innerWidth - 0.5) * 24;
-      const y = (e.clientY / innerHeight - 0.5) * 24;
+      const normX = e.clientX / innerWidth - 0.5;
+      const normY = e.clientY / innerHeight - 0.5;
 
-      handXTo(-x * 0.6);
-      handRotTo(x * 0.08);
-      glowXTo(x * 1.5);
-      glowYTo(y * 1.5);
+      handXTo(normX * innerWidth * 0.35);
+      handYTo(normY * innerHeight * 0.25);
+      handRotTo(normX * 12);
+
+      glowXTo(normX * innerWidth * 0.4);
+      glowYTo(normY * innerHeight * 0.4);
+    };
+
+    const handlePointerDown = () => {
+      proximityState.isPressed = true;
+      applyProximity(1);
+    };
+
+    const handlePointerUp = () => {
+      proximityState.isPressed = false;
+      applyProximity(proximityState.scrollTarget);
+    };
+
+    const handleWheel = (e) => {
+      const delta = e.deltaY * 0.0012;
+      proximityState.scrollTarget = Math.max(0, Math.min(1, proximityState.scrollTarget + delta));
+      if (!proximityState.isPressed) {
+        applyProximity(proximityState.scrollTarget);
+      }
     };
 
     window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerUp);
+    window.addEventListener('wheel', handleWheel, { passive: true });
+
     return () => {
       window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
+      window.removeEventListener('wheel', handleWheel);
       ctx.revert();
     };
   }, []);
@@ -61,7 +121,7 @@ export default function App() {
   return (
     <div
       ref={containerRef}
-      className="relative w-screen h-screen overflow-hidden select-none bg-[#ececeb] flex items-center justify-center"
+      className="relative w-screen h-screen overflow-hidden select-none bg-[#ececeb] flex items-center justify-center cursor-pointer"
     >
       {/* Ambient light & soft vignette */}
       <div
@@ -72,10 +132,10 @@ export default function App() {
         }}
       />
 
-      {/* Interactive subtle light shift */}
+      {/* Interactive subtle light shift (radial-gradient is already soft, no heavy blur needed) */}
       <div
         ref={glowRef}
-        className="pointer-events-none absolute w-[60vw] h-[60vw] rounded-full opacity-50 blur-[100px] will-change-transform"
+        className="pointer-events-none absolute w-[60vw] h-[60vw] rounded-full opacity-50 will-change-transform"
         style={{
           background:
             'radial-gradient(circle, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0) 70%)',
@@ -86,25 +146,34 @@ export default function App() {
       <div
         ref={handRef}
         className="pointer-events-none absolute inset-0 flex items-end justify-center mix-blend-multiply will-change-transform"
+        style={{
+          maskImage: 'linear-gradient(to bottom, black 78%, transparent 100%)',
+          WebkitMaskImage: 'linear-gradient(to bottom, black 78%, transparent 100%)',
+        }}
       >
-        <img
-          src={handImg}
-          alt=""
-          aria-hidden="true"
-          className="h-[88vh] w-auto max-w-none translate-y-[4%] object-contain opacity-85"
+        <div
+          ref={imgRef}
+          className="p-12 will-change-transform"
           style={{
             filter: 'contrast(2.8) brightness(1.35) blur(18px)',
           }}
-        />
+        >
+          <img
+            src={handImg}
+            alt=""
+            aria-hidden="true"
+            className="h-[84vh] w-auto max-w-none translate-y-[4%] object-contain opacity-85"
+          />
+        </div>
       </div>
 
-      {/* Frosted glass & film grain overlay */}
-      <div className="pointer-events-none absolute inset-0 backdrop-blur-[2px] frosted-grain mix-blend-multiply opacity-75" />
+      {/* Film grain overlay (without expensive full-screen backdrop-blur) */}
+      <div className="pointer-events-none absolute inset-0 frosted-grain mix-blend-multiply opacity-75" />
 
       {/* Minimalist foreground content */}
       <main
         ref={contentRef}
-        className="relative z-10 flex flex-col items-center text-center px-6"
+        className="relative z-10 flex flex-col items-center text-center px-6 pointer-events-none"
       >
         <span className="text-[11px] uppercase tracking-[0.45em] text-neutral-600/80 mb-4 font-medium">
           Behind the glass
