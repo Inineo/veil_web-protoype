@@ -1,70 +1,7 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import gsap from 'gsap';
-
-function traceHandPath(ctx) {
-  ctx.beginPath();
-  // Bottom-left forearm
-  ctx.moveTo(295, 1240);
-  ctx.bezierCurveTo(328, 1085, 355, 955, 362, 865);
-
-  // Hypothenar (pinky-side palm edge)
-  ctx.bezierCurveTo(352, 790, 338, 725, 316, 662);
-
-  // Pinky finger (slimmer and shorter, natural slight curve)
-  ctx.bezierCurveTo(272, 618, 224, 578, 192, 544);
-  ctx.bezierCurveTo(174, 524, 160, 502, 152, 484);
-  ctx.bezierCurveTo(144, 466, 164, 448, 184, 462);
-  ctx.bezierCurveTo(210, 480, 242, 512, 274, 542);
-  ctx.bezierCurveTo(304, 570, 328, 590, 346, 602);
-
-  // Webbing between pinky & ring
-  ctx.bezierCurveTo(358, 608, 370, 600, 368, 584);
-
-  // Ring finger (medium-slim, natural knuckle contour)
-  ctx.bezierCurveTo(350, 520, 332, 456, 314, 398);
-  ctx.bezierCurveTo(300, 352, 286, 316, 280, 286);
-  ctx.bezierCurveTo(274, 256, 314, 244, 328, 274);
-  ctx.bezierCurveTo(344, 310, 360, 354, 376, 406);
-  ctx.bezierCurveTo(392, 460, 406, 506, 420, 544);
-
-  // Webbing between ring & middle
-  ctx.bezierCurveTo(428, 558, 442, 556, 446, 540);
-
-  // Middle finger (tallest, balanced thickness)
-  ctx.bezierCurveTo(448, 474, 446, 400, 446, 328);
-  ctx.bezierCurveTo(446, 276, 444, 236, 446, 206);
-  ctx.bezierCurveTo(448, 170, 498, 168, 502, 206);
-  ctx.bezierCurveTo(506, 244, 506, 288, 510, 346);
-  ctx.bezierCurveTo(514, 414, 518, 484, 522, 540);
-
-  // Webbing between middle & index
-  ctx.bezierCurveTo(528, 556, 544, 556, 552, 542);
-
-  // Index finger (fuller/sturdier than ring & pinky, natural gentle curve)
-  ctx.bezierCurveTo(570, 484, 588, 418, 608, 354);
-  ctx.bezierCurveTo(620, 314, 632, 278, 642, 250);
-  ctx.bezierCurveTo(652, 214, 704, 224, 698, 262);
-  ctx.bezierCurveTo(690, 304, 678, 354, 664, 410);
-  ctx.bezierCurveTo(648, 472, 630, 532, 616, 584);
-
-  // Deep organic saddle webbing between index & thumb
-  ctx.bezierCurveTo(622, 632, 646, 690, 684, 698);
-  ctx.bezierCurveTo(714, 704, 742, 678, 770, 640);
-
-  // Thumb (fuller fleshy pad, realistic IP joint bend)
-  ctx.bezierCurveTo(796, 606, 828, 580, 864, 570);
-  ctx.bezierCurveTo(896, 562, 914, 590, 892, 618);
-  ctx.bezierCurveTo(866, 652, 842, 688, 814, 728);
-
-  // Outer thumb MCP knuckle & thenar eminence curving to wrist
-  ctx.bezierCurveTo(790, 760, 772, 788, 738, 818);
-  ctx.bezierCurveTo(698, 854, 648, 884, 622, 932);
-  ctx.bezierCurveTo(598, 974, 584, 1036, 568, 1116);
-  ctx.bezierCurveTo(558, 1166, 550, 1208, 542, 1240);
-
-  ctx.closePath();
-}
+import handRefImg from '../assets/hand_ref.png';
 
 function renderBlurredMask(width, height, blurPx, drawFn) {
   const canvas = document.createElement('canvas');
@@ -76,46 +13,48 @@ function renderBlurredMask(width, height, blurPx, drawFn) {
   if (blurPx > 0) {
     ctx.filter = `blur(${blurPx}px)`;
   }
-  ctx.scale(width / 1000, height / 1200);
-  drawFn(ctx);
+  drawFn(ctx, width, height);
   ctx.restore();
   return ctx.getImageData(0, 0, width, height).data;
 }
 
 /**
- * Packs 3 true Gaussian blur levels + anatomical contact map into RGBA channels:
- * - R: sharp contact (4px blur)
- * - G: medium diffusion (22px blur)
- * - B: heavy frosted mist (56px blur)
- * - A: contact pressure map (fingertips & lower palm heel = 1.0, forearm = 0.0)
+ * Packs 3 true Gaussian blur levels from the exact reference silhouette + contact map:
+ * - R: sharp contact (2.5px blur)
+ * - G: medium diffusion (14px blur)
+ * - B: heavy frosted mist (28px blur)
+ * - A: contact pressure map (fingertips & palm = 1.0, mid-fingers & forearm = softer)
  */
-function createHandTexture() {
+function createHandTextureFromImage(img) {
   const width = 512;
   const height = 640;
 
-  const drawSolidHand = (ctx) => {
-    traceHandPath(ctx);
-    ctx.fillStyle = '#ffffff';
-    ctx.fill();
+  const drawRefHand = (ctx, w, h) => {
+    ctx.drawImage(img, 0, 0, w, h);
   };
 
-  // Sharp, medium, and heavy Gaussian blurs (restoring dreamy zoom-in blur transition)
-  const sharpData = renderBlurredMask(width, height, 2.5, drawSolidHand);
-  const medData = renderBlurredMask(width, height, 14, drawSolidHand);
-  const heavyData = renderBlurredMask(width, height, 28, drawSolidHand);
+  const sharpData = renderBlurredMask(width, height, 2.0, drawRefHand);
+  const medData = renderBlurredMask(width, height, 8.0, drawRefHand);
+  const heavyData = renderBlurredMask(width, height, 18.0, drawRefHand);
 
-  // Contact map: fingertips & palm press glass; mid-finger segments arch away (more blurred)
-  const contactData = renderBlurredMask(width, height, 22, (ctx) => {
+  // Contact map aligned to the exact fingertips & palm of hand_ref.png (in 1000x1200 space)
+  const contactData = renderBlurredMask(width, height, 22, (ctx, w, h) => {
+    ctx.scale(w / 1000, h / 1200);
     const spots = [
-      // Fingertips only (pinky, ring, middle, index, thumb)
-      [172, 478, 54, 1.0],
-      [304, 272, 58, 1.0],
-      [475, 198, 62, 1.0],
-      [668, 248, 62, 1.0],
-      [855, 598, 64, 1.0],
+      // Thumb, Index, Middle, Ring, Pinky tips
+      [125, 705, 68, 1.0],
+      [255, 255, 68, 1.0],
+      [435, 145, 70, 1.0],
+      [624, 200, 68, 1.0],
+      [815, 375, 64, 1.0],
+      // Subtle mid-finger presence so fingers aren't overly blurred
+      [300, 390, 58, 0.72],
+      [455, 310, 60, 0.72],
+      [605, 350, 58, 0.72],
+      [740, 480, 55, 0.72],
       // Dominant palm & heel of palm
-      [500, 645, 175, 0.98],
-      [505, 765, 155, 0.9],
+      [510, 680, 185, 0.98],
+      [535, 815, 160, 0.88],
     ];
 
     spots.forEach(([cx, cy, r, strength]) => {
@@ -160,6 +99,7 @@ const fragmentShader = /* glsl */ `
   varying vec2 vUv;
 
   uniform sampler2D uHandMap;
+  uniform float uHasMap;
   uniform vec2 uResolution;
   uniform vec2 uHandOffset;
   uniform float uHandScale;
@@ -188,8 +128,12 @@ const fragmentShader = /* glsl */ `
   }
 
   void main() {
-    // Balanced aspect so fingers look naturally full without looking wide
-    vec2 handAspect = vec2(0.70, 0.96);
+    if (uHasMap < 0.5) {
+      gl_FragColor = vec4(0.0);
+      return;
+    }
+
+    vec2 handAspect = vec2(0.76, 0.96);
     vec2 uv = toHandUv(vUv, handAspect);
 
     if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
@@ -206,9 +150,9 @@ const fragmentShader = /* glsl */ `
     // Arm naturally recedes backward from the glass toward the bottom
     float armDepth = smoothstep(0.06, 0.46, uv.y);
 
-    // At rest: soft misty silhouette; on zoom: fingertips & palm press sharply while mid-fingers stay softer
-    float proximity = mix(0.28, 1.0, uZoom);
-    float localSharpness = clamp(contact * (0.55 + 0.45 * uZoom) + mix(0.05, 0.25, uZoom), 0.0, 1.0);
+    // At rest: soft misty silhouette; on zoom: fingers & palm press clearly without excessive blur
+    float proximity = mix(0.32, 1.0, uZoom);
+    float localSharpness = clamp(contact * (0.55 + 0.45 * uZoom) + mix(0.10, 0.42, uZoom), 0.0, 1.0);
     localSharpness *= armDepth;
 
     // Smoothly blend between heavy mist -> medium diffusion -> sharp contact
@@ -250,15 +194,25 @@ export default function FrostedHand3D({ onZoomChange }) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     container.appendChild(renderer.domElement);
 
-    const handTexture = createHandTexture();
-
     const uniforms = {
-      uHandMap: { value: handTexture },
+      uHandMap: { value: null },
+      uHasMap: { value: 0 },
       uResolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) },
       uHandOffset: { value: new THREE.Vector2(0, -0.06) },
       uHandScale: { value: 1.05 },
       uHandRotation: { value: 0 },
       uZoom: { value: 0 },
+    };
+
+    let handTexture = null;
+    let isDisposed = false;
+    const img = new Image();
+    img.src = handRefImg;
+    img.onload = () => {
+      if (isDisposed) return;
+      handTexture = createHandTextureFromImage(img);
+      uniforms.uHandMap.value = handTexture;
+      uniforms.uHasMap.value = 1;
     };
 
     const material = new THREE.ShaderMaterial({
@@ -275,7 +229,7 @@ export default function FrostedHand3D({ onZoomChange }) {
     const state = {
       targetX: 0,
       targetY: -0.06,
-      targetRot: 0.1,
+      targetRot: 0,
       proximity: 0,
       isPressed: false,
     };
@@ -302,9 +256,8 @@ export default function FrostedHand3D({ onZoomChange }) {
       const normY = e.clientY / window.innerHeight - 0.5;
 
       state.targetX = normX * aspect * 0.65;
-      // Stay anchored at bottom for middle/bottom; reach upward when cursor is near top
       state.targetY = normY < -0.15 ? -0.06 - (normY + 0.15) * 0.28 : -0.06;
-      state.targetRot = 0.1 - normX * 0.22;
+      state.targetRot = -normX * 0.22;
     };
 
     const handlePointerDown = (e) => {
@@ -360,7 +313,7 @@ export default function FrostedHand3D({ onZoomChange }) {
         (state.targetRot - uniforms.uHandRotation.value) * 0.1;
 
       uniforms.uZoom.value = state.proximity;
-      uniforms.uHandScale.value = 1.05 + state.proximity * 0.24;
+      uniforms.uHandScale.value = 0.96 + state.proximity * 0.14;
 
       renderer.render(scene, camera);
       animFrameId = requestAnimationFrame(renderLoop);
@@ -369,6 +322,7 @@ export default function FrostedHand3D({ onZoomChange }) {
     renderLoop();
 
     return () => {
+      isDisposed = true;
       cancelAnimationFrame(animFrameId);
       clearTimeout(scrollTimeout);
       window.removeEventListener('mousemove', handleMouseMove);
@@ -377,7 +331,7 @@ export default function FrostedHand3D({ onZoomChange }) {
       window.removeEventListener('pointercancel', handlePointerUp);
       window.removeEventListener('wheel', handleWheel);
       window.removeEventListener('resize', handleResize);
-      handTexture.dispose();
+      if (handTexture) handTexture.dispose();
       material.dispose();
       quad.geometry.dispose();
       renderer.dispose();
