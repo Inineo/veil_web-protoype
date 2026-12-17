@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import FrostedHand3D from './components/FrostedHand3D';
 
@@ -7,16 +7,6 @@ export default function App() {
   const glowRef = useRef(null);
   const flickerRef = useRef(null);
   const contentRef = useRef(null);
-
-  const handleZoomChange = useCallback((clamped, duration) => {
-    if (!contentRef.current) return;
-    gsap.to(contentRef.current, {
-      opacity: 1 - clamped,
-      duration: duration * 1.2,
-      ease: clamped > 0.5 ? 'power3.out' : 'sine.inOut',
-      overwrite: 'auto',
-    });
-  }, []);
 
   useEffect(() => {
     const ctx = gsap.context(() => {
@@ -91,23 +81,23 @@ export default function App() {
       />
 
       {/* 3D Hand Behind Frosted Glass */}
-      <FrostedHand3D onZoomChange={handleZoomChange} />
+      <FrostedHand3D />
 
       {/* Film grain overlay */}
       <div className="pointer-events-none absolute inset-0 frosted-grain mix-blend-multiply opacity-75" />
 
-      {/* Minimalist foreground content */}
+      {/* Minimalist foreground content (inverts to white when hand passes behind) */}
       <main
         ref={contentRef}
-        className="relative z-10 flex flex-col items-center text-center px-6 pointer-events-none"
+        className="relative z-10 flex flex-col items-center text-center px-6 pointer-events-none mix-blend-difference"
       >
-        <span className="text-[11px] uppercase tracking-[0.45em] text-neutral-600/80 mb-4 font-medium">
+        <span className="text-[11px] uppercase tracking-[0.45em] text-white/80 mb-4 font-medium">
           Behind the glass
         </span>
-        <h1 className="text-5xl sm:text-7xl font-light tracking-[0.22em] text-neutral-900/85 uppercase">
+        <h1 className="text-5xl sm:text-7xl font-light tracking-[0.22em] text-white/95 uppercase">
           Veil
         </h1>
-        <p className="mt-4 max-w-md text-sm text-neutral-600/90 leading-relaxed font-normal">
+        <p className="mt-4 max-w-md text-sm text-white/85 leading-relaxed font-normal">
           A quiet space between presence and obscurity.
         </p>
       </main>
