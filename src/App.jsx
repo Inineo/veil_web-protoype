@@ -7,6 +7,7 @@ export default function App() {
   const handRef = useRef(null);
   const imgRef = useRef(null);
   const glowRef = useRef(null);
+  const flickerRef = useRef(null);
   const contentRef = useRef(null);
 
   useEffect(() => {
@@ -36,6 +37,25 @@ export default function App() {
         yoyo: true,
         ease: 'sine.inOut',
       });
+
+      // Irregular cold light flicker
+      const runFlicker = () => {
+        gsap.to(flickerRef.current, {
+          opacity: gsap.utils.random(0.55, 0.95),
+          duration: gsap.utils.random(0.05, 0.14),
+          ease: 'none',
+          onComplete: () => {
+            gsap.to(flickerRef.current, {
+              opacity: 1,
+              duration: gsap.utils.random(0.08, 0.25),
+              onComplete: () => {
+                gsap.delayedCall(gsap.utils.random(1.2, 4.5), runFlicker);
+              },
+            });
+          },
+        });
+      };
+      gsap.delayedCall(1.5, runFlicker);
     }, containerRef);
 
     // Zero-allocation quickTo setters for responsive mouse follow
@@ -45,12 +65,31 @@ export default function App() {
     const glowXTo = gsap.quickTo(glowRef.current, 'x', { duration: 0.8, ease: 'power2.out' });
     const glowYTo = gsap.quickTo(glowRef.current, 'y', { duration: 0.8, ease: 'power2.out' });
 
-    const applyProximity = (target, duration = 0.5) => {
+    let tremorTween = null;
+
+    const applyProximity = (target, duration = 0.5, liftUp = false) => {
       const clamped = Math.max(0, Math.min(1, target));
       proximityState.value = clamped;
 
       const targetScale = 1 + clamped * 0.2;
       const targetBlur = 12 - clamped * 9.5;
+
+      // Tremor effect when hand presses close to the glass
+      if (clamped > 0.5) {
+        if (!tremorTween) {
+          tremorTween = gsap.to(imgRef.current, {
+            x: 'random(-3, 3)',
+            duration: 0.06,
+            repeat: -1,
+            repeatRefresh: true,
+            ease: 'none',
+          });
+        }
+      } else if (tremorTween) {
+        tremorTween.kill();
+        tremorTween = null;
+        gsap.to(imgRef.current, { x: 0, duration: 0.25, ease: 'power2.out' });
+      }
 
       gsap.to(handRef.current, {
         scale: targetScale,
@@ -58,6 +97,16 @@ export default function App() {
         ease: 'power2.out',
         overwrite: 'auto',
       });
+
+      const innerImg = imgRef.current?.querySelector('img');
+      if (innerImg) {
+        gsap.to(innerImg, {
+          y: liftUp ? -clamped * 36 : 0,
+          duration,
+          ease: 'power2.out',
+          overwrite: 'auto',
+        });
+      }
 
       gsap.to(blurState, {
         px: targetBlur,
@@ -78,17 +127,19 @@ export default function App() {
       const normY = e.clientY / innerHeight - 0.5;
 
       handXTo(normX * innerWidth * 0.65);
-      handYTo(Math.max(0, normY * 40));
+      // Stay at bottom for middle/bottom cursor; reach upward when cursor is at top
+      handYTo(normY < -0.15 ? (normY + 0.15) * 140 : 0);
       handRotTo(normX * 14);
 
       glowXTo(normX * innerWidth * 0.4);
       glowYTo(normY * innerHeight * 0.4);
     };
 
-    const handlePointerDown = () => {
+    const handlePointerDown = (e) => {
       proximityState.isPressed = true;
       clearTimeout(scrollTimeout);
-      applyProximity(1, 0.45);
+      const isTopArea = e.clientY < window.innerHeight * 0.35;
+      applyProximity(1, 0.45, isTopArea);
     };
 
     const handlePointerUp = () => {
@@ -116,6 +167,7 @@ export default function App() {
 
     return () => {
       clearTimeout(scrollTimeout);
+      if (tremorTween) tremorTween.kill();
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('pointerdown', handlePointerDown);
       window.removeEventListener('pointerup', handlePointerUp);
@@ -130,12 +182,13 @@ export default function App() {
       ref={containerRef}
       className="relative w-screen h-screen overflow-hidden select-none bg-[#ececeb] flex items-center justify-center cursor-pointer"
     >
-      {/* Ambient light & soft vignette */}
+      {/* Ambient light & dark cold vignette */}
       <div
+        ref={flickerRef}
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'radial-gradient(circle at 50% 45%, rgba(255,255,255,0.95) 0%, rgba(232,232,230,0.85) 55%, rgba(195,195,193,0.9) 100%)',
+            'radial-gradient(circle at 50% 45%, rgba(238,240,242,0.92) 0%, rgba(190,194,198,0.85) 50%, rgba(22,24,28,0.72) 100%)',
         }}
       />
 
@@ -161,16 +214,18 @@ export default function App() {
             filter: 'contrast(2.8) brightness(1.35) blur(12px)',
           }}
         >
-          <img
-            src={handImg}
-            alt=""
-            aria-hidden="true"
-            className="h-[76vh] w-auto max-w-none translate-y-[18%] object-contain opacity-85"
-            style={{
-              maskImage: 'linear-gradient(to bottom, black 72%, transparent 88%)',
-              WebkitMaskImage: 'linear-gradient(to bottom, black 72%, transparent 88%)',
-            }}
-          />
+          <div className="translate-y-[18%]">
+            <img
+              src={handImg}
+              alt=""
+              aria-hidden="true"
+              className="h-[76vh] w-auto max-w-none object-contain opacity-85"
+              style={{
+                maskImage: 'linear-gradient(to bottom, black 72%, transparent 88%)',
+                WebkitMaskImage: 'linear-gradient(to bottom, black 72%, transparent 88%)',
+              }}
+            />
+          </div>
         </div>
       </div>
 
