@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
-import handImg from './assets/hand.jpg';
+import handImg from './assets/hand.png';
 
 export default function App() {
   const containerRef = useRef(null);
@@ -12,7 +12,7 @@ export default function App() {
 
   useEffect(() => {
     const proximityState = { value: 0, isPressed: false };
-    const blurState = { px: 12 };
+    const blurState = { px: 4 };
     let scrollTimeout = null;
 
     const ctx = gsap.context(() => {
@@ -71,8 +71,10 @@ export default function App() {
       const clamped = Math.max(0, Math.min(1, target));
       proximityState.value = clamped;
 
-      const targetScale = 1 + clamped * 0.2;
-      const targetBlur = 12 - clamped * 9.5;
+      const targetScale = 1 + clamped * 0.12;
+      const targetBlur = 4 - clamped * 4;
+      const targetOpacity = 0.9 + clamped * 0.1;
+      const easeType = clamped > 0.5 ? 'power3.out' : 'sine.inOut';
 
       // Tremor effect when hand presses close to the glass
       if (clamped > 0.5) {
@@ -94,7 +96,7 @@ export default function App() {
       gsap.to(handRef.current, {
         scale: targetScale,
         duration,
-        ease: 'power2.out',
+        ease: easeType,
         overwrite: 'auto',
       });
 
@@ -102,8 +104,9 @@ export default function App() {
       if (innerImg) {
         gsap.to(innerImg, {
           y: liftUp ? -clamped * 36 : 0,
+          opacity: targetOpacity,
           duration,
-          ease: 'power2.out',
+          ease: easeType,
           overwrite: 'auto',
         });
       }
@@ -111,11 +114,11 @@ export default function App() {
       gsap.to(blurState, {
         px: targetBlur,
         duration,
-        ease: 'power2.out',
+        ease: easeType,
         overwrite: 'auto',
         onUpdate: () => {
           if (imgRef.current) {
-            imgRef.current.style.filter = `contrast(2.8) brightness(1.35) blur(${blurState.px.toFixed(1)}px)`;
+            imgRef.current.style.filter = `blur(${blurState.px.toFixed(1)}px)`;
           }
         },
       });
@@ -211,18 +214,20 @@ export default function App() {
           ref={imgRef}
           className="pt-12 px-12 pb-0 will-change-transform"
           style={{
-            filter: 'contrast(2.8) brightness(1.35) blur(12px)',
+            filter: 'blur(4px)',
           }}
         >
-          <div className="translate-y-[18%]">
+          <div className="translate-y-[24%]">
             <img
               src={handImg}
               alt=""
               aria-hidden="true"
-              className="h-[76vh] w-auto max-w-none object-contain opacity-85"
+              className="h-[88vh] w-auto max-w-none object-contain opacity-90"
               style={{
-                maskImage: 'linear-gradient(to bottom, black 72%, transparent 88%)',
-                WebkitMaskImage: 'linear-gradient(to bottom, black 72%, transparent 88%)',
+                maskImage:
+                  'radial-gradient(ellipse 58% 68% at 50% 30%, black 22%, rgba(0,0,0,0.65) 48%, rgba(0,0,0,0.25) 75%, transparent 95%)',
+                WebkitMaskImage:
+                  'radial-gradient(ellipse 58% 68% at 50% 30%, black 22%, rgba(0,0,0,0.65) 48%, rgba(0,0,0,0.25) 75%, transparent 95%)',
               }}
             />
           </div>
