@@ -140,15 +140,16 @@ const fragmentShader = /* glsl */ `
   // Returns vec3(refractX, refractY, trailMask) for sliding drops on glass
   vec3 dropLayer(vec2 uv, float t) {
     vec2 UV = uv;
-    uv.y += t * 0.75;
     vec2 a = vec2(6.0, 1.0);
-    vec2 grid = a * 2.0;
+    // One taller vertical cell gives falling drops a longer path before the edge.
+    vec2 grid = vec2(a.x * 2.0, a.y);
     vec2 id = floor(uv * grid);
 
     float colShift = N(id.x);
     uv.y += colShift;
     id = floor(uv * grid);
     vec3 n = N13(id.x * 35.2 + id.y * 2376.1);
+    float activeDrop = step(0.88, n.z);
 
     vec2 st = fract(uv * grid) - vec2(0.5, 0.0);
     float x = n.x - 0.5;
@@ -157,18 +158,28 @@ const fragmentShader = /* glsl */ `
     x += wiggle * (0.5 - abs(x)) * (n.z - 0.5);
     x *= 0.7;
 
-    float ti = fract(t + n.z);
-    y = (Saw(0.85, ti) - 0.5) * 0.9 + 0.5;
+    float heldPhase = fract(t * 0.55 + n.z);
+    float heldArrival = smoothstep(0.0, 0.12, heldPhase);
+    float heldY = mix(0.62, 0.12, heldArrival);
+    float heldFade = smoothstep(0.0, 0.035, heldPhase)
+      * (1.0 - smoothstep(0.78, 0.94, heldPhase));
+    float continuousMode = step(0.5, n.y);
+    float slidePhase = fract(t * 0.9 + n.x);
+    float slideY = 0.62 - slidePhase * 0.52;
+    float slideFade = smoothstep(0.0, 0.06, slidePhase)
+      * (1.0 - smoothstep(0.70, 0.90, slidePhase));
+    y = mix(heldY, slideY, continuousMode);
+    float motionFade = mix(heldFade, slideFade, continuousMode);
     vec2 p = vec2(x, y);
 
     float d = length((st - p) * a.yx);
-    float mainDrop = smoothstep(0.36, 0.0, d);
+    float mainDrop = smoothstep(0.36, 0.0, d) * activeDrop * motionFade;
 
     float r = smoothstep(1.0, y, st.y);
     float cd = abs(st.x - x);
     float trail = smoothstep(0.24 * r, 0.13 * r * r, cd);
     float trailFront = smoothstep(-0.02, 0.02, st.y - y);
-    trail *= trailFront * r * r;
+    trail *= trailFront * r * r * activeDrop * motionFade;
 
     float droplets = max(mainDrop, trail * 0.65);
     vec2 offs = (st - p) * mainDrop * 2.1 + vec2(st.x - x, 0.0) * trail * 0.5;
@@ -190,7 +201,7 @@ const fragmentShader = /* glsl */ `
 
     // Keep the original, clearly visible bead shape within each glass cell.
     vec2 p = vec2((n.x - 0.5) * 0.54, mix(0.08, 0.28, n.y));
-    float slidePhase = clamp((ti - 0.24) / 0.64, 0.0, 1.0);
+    float slidePhase = clamp((ti - 0.15) / 0.45, 0.0, 1.0);
     float dripProgress = slidePhase * slidePhase;
     // Keep the bead inside its taller row until it fades, avoiding a hard grid cut.
     float dripY = -dripProgress * 0.5;
@@ -200,18 +211,11 @@ const fragmentShader = /* glsl */ `
     float d = length((gv - dropPos) * vec2(1.0, 0.8 * scale / verticalScale));
     float size = mix(0.07, 0.23, n.z);
     float drop = smoothstep(size, 0.0, d);
-    float trailWidth = mix(0.025, 0.075, dripProgress);
-    float trailX = 1.0 - smoothstep(0.0, trailWidth, abs(gv.x - dropPos.x));
-    float trailTop = smoothstep(dropPos.y, dropPos.y + 0.035, gv.y);
-    float trailBottom = 1.0 - smoothstep(p.y, p.y + 0.045, gv.y);
-    float trail = trailX * trailTop * trailBottom * dripProgress * 0.55;
-
-    // Let the bead and its trail fade away before the next randomly placed bead appears.
-    float fade = 1.0 - smoothstep(0.88, 0.99, ti);
-    float exists = step(density, fract(n.x * 17.3 + n.y * 11.9));
-    float mask = max(drop, trail) * fade * exists;
-    vec2 offs = (gv - dropPos) * drop * 3.2 + vec2(gv.x - dropPos.x, 0.0) * trail * 1.4;
-    offs *= fade * exists;
+    // Fade the bead before the next randomly placed bead appears; static drops have no trail.
+    float fade = 1.0 - smoothstep(0.62, 0.78, ti);
+    float exists = step(density, fract(n.x * 17.3 + n.y * 11.9)) * step(0.28, n.z);
+    float mask = drop * fade * exists;
+    vec2 offs = (gv - dropPos) * drop * 3.2 * fade * exists;
     return vec3(offs, mask);
   }
 
@@ -252,12 +256,13 @@ const fragmentShader = /* glsl */ `
     vec2 aspectUv = (vUv - 0.5) * vec2(uResolution.x / uResolution.y, 1.0);
     float t = uTime * 0.45;
 
-    // Varied-size water droplets + sliding rain trails (sparser & cleaner)
-    vec3 drops1 = dropLayer(aspectUv * 1.35, t);
-    vec3 drops2 = dropLayer(aspectUv * 2.15 + 1.37, t * 1.18);
+    // Moving drop layers are active with sparse lane filtering; rain streaks stay paused.
+    float dropTime = uTime * 0.18;
+    vec3 drops1 = dropLayer(aspectUv * 1.35, dropTime);
+    vec3 drops2 = dropLayer(aspectUv * 2.15 + 1.37, dropTime * 1.18);
     // Compensate for the taller rows so the on-screen bead count stays familiar.
-    vec3 sDrops1 = staticDrops(aspectUv, t, 12.0, 0.62);
-    vec3 sDrops2 = staticDrops(aspectUv + 0.41, t * 0.85, 22.0, 0.74);
+    vec3 sDrops1 = staticDrops(aspectUv, t, 12.0, 0.56);
+    vec3 sDrops2 = staticDrops(aspectUv + 0.41, t * 0.85, 22.0, 0.68);
 
     // Smooth rubbed-condensation trail from uWipeMap + fine horizontal wipe streaks
     float rawWipe = texture2D(uWipeMap, vUv).r;
@@ -267,9 +272,14 @@ const fragmentShader = /* glsl */ `
     float rubbedEffective = clamp(rubbed * rubPattern, 0.0, 1.0);
     float dropStay = 1.0 - rubbedEffective * 0.92;
 
-    vec2 rainRefract = (drops1.xy * 0.95 + drops2.xy * 0.7 + sDrops1.xy * 0.65 + sDrops2.xy * 0.45) * dropStay;
-    float wetMask = clamp((drops1.z * 0.9 + drops2.z * 0.65 + sDrops1.z * 0.5 + sDrops2.z * 0.35) * dropStay, 0.0, 1.0);
-    float streak = rainStreaks(aspectUv, uTime * 0.55);
+    // Keep moving drops and resting beads on independent refraction/mask channels.
+    vec2 dropLayerRefract = (drops1.xy * 0.95 + drops2.xy * 0.7) * dropStay;
+    float dropLayerMask = clamp(drops1.z * 0.9 + drops2.z * 0.65, 0.0, 1.0) * dropStay;
+    vec2 staticDropRefract = (sDrops1.xy * 0.65 + sDrops2.xy * 0.45) * dropStay;
+    float staticDropMask = clamp(sDrops1.z * 0.5 + sDrops2.z * 0.35, 0.0, 1.0) * dropStay;
+    vec2 rainRefract = dropLayerRefract + staticDropRefract;
+    float wetMask = clamp(dropLayerMask + staticDropMask, 0.0, 1.0);
+    float streak = 0.0;
 
     vec2 handAspect = vec2(0.76, 0.96);
     vec2 uv = toHandUv(vUv, handAspect) + rainRefract * 0.032;
@@ -311,10 +321,12 @@ const fragmentShader = /* glsl */ `
     }
 
     // Visible water bead lensing & specular glint + cool condensation mist cleared where rubbed
-    float dropMag = length(rainRefract);
-    float dropEdge = smoothstep(0.003, 0.045, dropMag);
-    float dropGlint = smoothstep(0.002, 0.028, rainRefract.y) * dropEdge;
-    float dropShadow = smoothstep(0.002, 0.028, -rainRefract.y) * dropEdge;
+    float staticDropEdge = smoothstep(0.002, 0.035, length(staticDropRefract));
+    float staticDropGlint = smoothstep(0.001, 0.024, staticDropRefract.y) * staticDropEdge;
+    float staticDropShadow = smoothstep(0.001, 0.024, -staticDropRefract.y) * staticDropEdge;
+    float dropLayerEdge = smoothstep(0.01, 0.10, length(dropLayerRefract));
+    float dropLayerGlint = smoothstep(0.006, 0.06, dropLayerRefract.y) * dropLayerEdge;
+    float dropLayerShadow = smoothstep(0.006, 0.06, -dropLayerRefract.y) * dropLayerEdge;
 
     // Cool translucent condensation mist on the glass that clears away with horizontal streaks where rubbed
     float mistFilm = 0.22 * (1.0 - rubbedEffective * 0.94);
@@ -322,8 +334,11 @@ const fragmentShader = /* glsl */ `
     vec3 glassColor = handColor;
     float glassAlpha = handAlpha;
 
+    float dropGlint = max(staticDropGlint, dropLayerGlint);
     vec3 dropletTone = mix(vec3(0.09, 0.11, 0.14), vec3(1.0, 1.0, 1.0), dropGlint);
-    float dropletAlpha = dropShadow * 0.42 + dropGlint * 0.72 + wetMask * 0.22 + streak * 0.045;
+    float staticDropAlpha = staticDropShadow * 0.42 + staticDropGlint * 0.72 + staticDropMask * 0.42;
+    float dropLayerAlpha = dropLayerShadow * 0.34 + dropLayerGlint * 0.56 + dropLayerMask * 0.12;
+    float dropletAlpha = staticDropAlpha + dropLayerAlpha + streak * 0.045;
 
     vec3 finalColor = mix(glassColor, dropletTone, clamp(dropletAlpha * (1.0 - handAlpha * 0.3), 0.0, 1.0));
     finalColor = mix(finalColor, vec3(0.84, 0.87, 0.90), mistFilm * (1.0 - handAlpha * 0.85));
