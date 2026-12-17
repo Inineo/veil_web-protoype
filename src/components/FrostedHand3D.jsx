@@ -99,12 +99,121 @@ const fragmentShader = /* glsl */ `
   varying vec2 vUv;
 
   uniform sampler2D uHandMap;
+  uniform sampler2D uWipeMap;
   uniform float uHasMap;
   uniform vec2 uResolution;
   uniform vec2 uHandOffset;
   uniform float uHandScale;
   uniform float uHandRotation;
   uniform float uZoom;
+  uniform float uTime;
+
+  float hash21(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+  }
+
+  float noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+      mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x),
+      f.y
+    );
+  }
+
+  vec3 N13(float p) {
+    vec3 p3 = fract(vec3(p) * vec3(0.1031, 0.11369, 0.13787));
+    p3 += dot(p3, p3.yzx + 19.19);
+    return fract(vec3((p3.x + p3.y) * p3.z, (p3.x + p3.z) * p3.y, (p3.y + p3.z) * p3.x));
+  }
+
+  float N(float t) {
+    return fract(sin(t * 12345.564) * 7658.76);
+  }
+
+  float Saw(float b, float t) {
+    return smoothstep(0.0, b, t) * smoothstep(1.0, b, t);
+  }
+
+  // Returns vec3(refractX, refractY, trailMask) for sliding drops on glass
+  vec3 dropLayer(vec2 uv, float t) {
+    vec2 UV = uv;
+    uv.y += t * 0.75;
+    vec2 a = vec2(6.0, 1.0);
+    vec2 grid = a * 2.0;
+    vec2 id = floor(uv * grid);
+
+    float colShift = N(id.x);
+    uv.y += colShift;
+    id = floor(uv * grid);
+    vec3 n = N13(id.x * 35.2 + id.y * 2376.1);
+
+    vec2 st = fract(uv * grid) - vec2(0.5, 0.0);
+    float x = n.x - 0.5;
+    float y = UV.y * 20.0;
+    float wiggle = sin(y + sin(y));
+    x += wiggle * (0.5 - abs(x)) * (n.z - 0.5);
+    x *= 0.7;
+
+    float ti = fract(t + n.z);
+    y = (Saw(0.85, ti) - 0.5) * 0.9 + 0.5;
+    vec2 p = vec2(x, y);
+
+    float d = length((st - p) * a.yx);
+    float mainDrop = smoothstep(0.36, 0.0, d);
+
+    float r = smoothstep(1.0, y, st.y);
+    float cd = abs(st.x - x);
+    float trail = smoothstep(0.24 * r, 0.13 * r * r, cd);
+    float trailFront = smoothstep(-0.02, 0.02, st.y - y);
+    trail *= trailFront * r * r;
+
+    float droplets = max(mainDrop, trail * 0.65);
+    vec2 offs = (st - p) * mainDrop * 2.1 + vec2(st.x - x, 0.0) * trail * 0.5;
+    return vec3(offs, droplets);
+  }
+
+  // Returns vec3(refractX, refractY, mask) for raindrops hitting random spots then dripping down
+  vec3 staticDrops(vec2 uv, float t, float scale, float density) {
+    uv *= scale;
+    vec2 id = floor(uv);
+    vec2 gv = fract(uv) - 0.5;
+    vec3 n0 = N13(id.x * 107.45 + id.y * 3543.654);
+    float ti = fract(t * 0.42 + n0.z);
+    float cycle = floor(t * 0.42 + n0.z);
+    vec3 n = N13(id.x * 107.45 + id.y * 3543.654 + cycle * 31.7);
+
+    // Keep dropPos + radius strictly inside [-0.48, 0.48] so beads never clip at cell edges
+    vec2 p = vec2((n.x - 0.5) * 0.54, mix(0.08, 0.28, n.y));
+    float dripProgress = smoothstep(0.22, 1.0, ti);
+    float dripY = -dripProgress * dripProgress * 0.34;
+    float wiggleX = sin(dripProgress * 8.0 + n.x * 6.28) * 0.022 * dripProgress;
+    vec2 dropPos = p + vec2(wiggleX, dripY);
+
+    float d = length((gv - dropPos) * vec2(1.0, 0.8));
+    float size = mix(0.07, 0.23, n.z);
+    float drop = smoothstep(size, 0.0, d);
+    // Quick pop-in at impact, fade out smoothly before reaching cell edge
+    float fade = smoothstep(0.0, 0.04, ti) * (1.0 - smoothstep(0.7, 1.0, ti));
+    float exists = step(density, fract(n.x * 17.3 + n.y * 11.9));
+    float mask = drop * fade * exists;
+    vec2 offs = (gv - dropPos) * mask * 3.2;
+    return vec3(offs, mask);
+  }
+
+  float rainStreaks(vec2 uv, float t) {
+    vec2 st = uv;
+    st.x += st.y * 0.08;
+    st.x *= 160.0;
+    float col = floor(st.x);
+    vec3 n = N13(col * 91.7);
+    float speed = 1.9 + n.x * 1.2;
+    float y = fract(st.y * 2.4 + t * speed + n.y);
+    float line = smoothstep(0.28, 0.0, abs(fract(st.x) - 0.5)) * smoothstep(0.0, 0.12, y) * smoothstep(0.32, 0.12, y);
+    return line * step(0.95, n.z);
+  }
 
   vec2 toHandUv(vec2 screenUv, vec2 handAspect) {
     vec2 p = screenUv - vec2(0.5, 0.0);
@@ -128,50 +237,86 @@ const fragmentShader = /* glsl */ `
   }
 
   void main() {
-    if (uHasMap < 0.5) {
-      gl_FragColor = vec4(0.0);
-      return;
-    }
+    vec2 aspectUv = (vUv - 0.5) * vec2(uResolution.x / uResolution.y, 1.0);
+    float t = uTime * 0.18;
+
+    // Varied-size water droplets + sliding rain trails (sparser & cleaner)
+    vec3 drops1 = dropLayer(aspectUv * 1.35, t);
+    vec3 drops2 = dropLayer(aspectUv * 2.15 + 1.37, t * 1.18);
+    vec3 sDrops1 = staticDrops(aspectUv, t, 12.0, 0.78);
+    vec3 sDrops2 = staticDrops(aspectUv + 0.41, t * 0.85, 22.0, 0.84);
+
+    // Smooth rubbed-condensation trail from uWipeMap + fine horizontal wipe streaks
+    float rawWipe = texture2D(uWipeMap, vUv).r;
+    float rubbed = smoothstep(0.05, 0.88, rawWipe);
+    float hStreaks = noise(vec2(vUv.x * 12.0, vUv.y * 260.0));
+    float rubPattern = mix(1.0, 0.65 + 0.55 * hStreaks, rubbed);
+    float rubbedEffective = clamp(rubbed * rubPattern, 0.0, 1.0);
+    float dropStay = 1.0 - rubbedEffective * 0.92;
+
+    vec2 rainRefract = (drops1.xy * 0.95 + drops2.xy * 0.7 + sDrops1.xy * 0.65 + sDrops2.xy * 0.45) * dropStay;
+    float wetMask = clamp((drops1.z * 0.9 + drops2.z * 0.65 + sDrops1.z * 0.5 + sDrops2.z * 0.35) * dropStay, 0.0, 1.0);
+    float streak = rainStreaks(aspectUv, uTime * 0.55);
 
     vec2 handAspect = vec2(0.76, 0.96);
-    vec2 uv = toHandUv(vUv, handAspect);
+    vec2 uv = toHandUv(vUv, handAspect) + rainRefract * 0.032;
 
-    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
-      gl_FragColor = vec4(0.0);
-      return;
+    float handAlpha = 0.0;
+    vec3 handColor = vec3(0.055, 0.058, 0.065);
+
+    if (uHasMap > 0.5 && uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
+      vec4 data = texture2D(uHandMap, uv);
+      float sharpMask = data.r;
+      float medMask = data.g;
+      float heavyMask = data.b;
+      float contact = data.a;
+
+      // Arm naturally recedes backward from the glass toward the bottom
+      float armDepth = smoothstep(0.06, 0.46, uv.y);
+
+      // Wet trails & rubbed path clear condensation blur over the hand (still softly frosted)
+      float wetClarity = wetMask * 0.22 + rubbedEffective * 0.42;
+      float proximity = mix(0.32, 1.0, uZoom);
+      float localSharpness = clamp(contact * (0.55 + 0.45 * uZoom) + mix(0.10, 0.42, uZoom) + wetClarity, 0.0, 1.0);
+      localSharpness *= armDepth;
+
+      // Smoothly blend between heavy mist -> medium diffusion -> sharp contact
+      float wSharp = smoothstep(0.38, 0.88, localSharpness);
+      float wMed = smoothstep(0.08, 0.54, localSharpness) * (1.0 - wSharp);
+      float wHeavy = 1.0 - wSharp - wMed;
+
+      float silhouette = sharpMask * wSharp + medMask * wMed + heavyMask * wHeavy;
+
+      // Natural conical fade along the lower wrist/forearm reaching 0.0 cleanly before texture edge
+      float bottomFade = smoothstep(0.04, 0.28, uv.y);
+      handAlpha = silhouette * mix(0.84, 1.0, uZoom) * bottomFade;
+
+      // Deep, near-black shadow at contact points so it feels pressed against the glass
+      vec3 mistColor = vec3(0.055, 0.058, 0.065);
+      vec3 contactColor = vec3(0.008, 0.006, 0.008);
+      handColor = mix(mistColor, contactColor, clamp(wSharp * 0.85 + proximity * 0.35, 0.0, 1.0));
     }
 
-    vec4 data = texture2D(uHandMap, uv);
-    float sharpMask = data.r;
-    float medMask = data.g;
-    float heavyMask = data.b;
-    float contact = data.a;
+    // Visible water bead lensing & specular glint + cool condensation mist cleared where rubbed
+    float dropMag = length(rainRefract);
+    float dropEdge = smoothstep(0.01, 0.10, dropMag);
+    float dropGlint = smoothstep(0.006, 0.06, rainRefract.y) * dropEdge;
+    float dropShadow = smoothstep(0.006, 0.06, -rainRefract.y) * dropEdge;
 
-    // Arm naturally recedes backward from the glass toward the bottom
-    float armDepth = smoothstep(0.06, 0.46, uv.y);
+    // Cool translucent condensation mist on the glass that clears away with horizontal streaks where rubbed
+    float mistFilm = 0.22 * (1.0 - rubbedEffective * 0.94);
 
-    // At rest: soft misty silhouette; on zoom: fingers & palm press clearly without excessive blur
-    float proximity = mix(0.32, 1.0, uZoom);
-    float localSharpness = clamp(contact * (0.55 + 0.45 * uZoom) + mix(0.10, 0.42, uZoom), 0.0, 1.0);
-    localSharpness *= armDepth;
+    vec3 glassColor = handColor;
+    float glassAlpha = handAlpha;
 
-    // Smoothly blend between heavy mist -> medium diffusion -> sharp contact
-    float wSharp = smoothstep(0.38, 0.88, localSharpness);
-    float wMed = smoothstep(0.08, 0.54, localSharpness) * (1.0 - wSharp);
-    float wHeavy = 1.0 - wSharp - wMed;
+    vec3 dropletTone = mix(vec3(0.09, 0.11, 0.14), vec3(1.0, 1.0, 1.0), dropGlint);
+    float dropletAlpha = dropShadow * 0.34 + dropGlint * 0.56 + wetMask * 0.12 + streak * 0.045;
 
-    float silhouette = sharpMask * wSharp + medMask * wMed + heavyMask * wHeavy;
+    vec3 finalColor = mix(glassColor, dropletTone, clamp(dropletAlpha * (1.0 - handAlpha * 0.3), 0.0, 1.0));
+    finalColor = mix(finalColor, vec3(0.84, 0.87, 0.90), mistFilm * (1.0 - handAlpha * 0.85));
+    float finalAlpha = clamp(glassAlpha + dropletAlpha * (1.0 - glassAlpha * 0.4) + mistFilm * (1.0 - glassAlpha * 0.85), 0.0, 1.0);
 
-    // Natural conical fade along the lower wrist/forearm reaching 0.0 cleanly before texture edge
-    float bottomFade = smoothstep(0.04, 0.28, uv.y);
-    float alpha = silhouette * mix(0.84, 1.0, uZoom) * bottomFade;
-
-    // Deep, near-black shadow at contact points so it feels pressed against the glass
-    vec3 mistColor = vec3(0.055, 0.058, 0.065);
-    vec3 contactColor = vec3(0.008, 0.006, 0.008);
-    vec3 color = mix(mistColor, contactColor, clamp(wSharp * 0.85 + proximity * 0.35, 0.0, 1.0));
-
-    gl_FragColor = vec4(color, alpha);
+    gl_FragColor = vec4(finalColor, finalAlpha);
   }
 `;
 
@@ -194,14 +339,28 @@ export default function FrostedHand3D({ onZoomChange }) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     container.appendChild(renderer.domElement);
 
+    // Offscreen wipe/drip canvas (256px tall for smooth gradients without quantization)
+    const wipeCanvas = document.createElement('canvas');
+    wipeCanvas.height = 256;
+    wipeCanvas.width = Math.max(256, Math.round(256 * (window.innerWidth / window.innerHeight)));
+    const wipeCtx = wipeCanvas.getContext('2d');
+    wipeCtx.fillStyle = '#000000';
+    wipeCtx.fillRect(0, 0, wipeCanvas.width, wipeCanvas.height);
+
+    const wipeTexture = new THREE.CanvasTexture(wipeCanvas);
+    wipeTexture.minFilter = THREE.LinearFilter;
+    wipeTexture.magFilter = THREE.LinearFilter;
+
     const uniforms = {
       uHandMap: { value: null },
+      uWipeMap: { value: wipeTexture },
       uHasMap: { value: 0 },
       uResolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) },
       uHandOffset: { value: new THREE.Vector2(0, -0.06) },
       uHandScale: { value: 1.05 },
       uHandRotation: { value: 0 },
       uZoom: { value: 0 },
+      uTime: { value: 0 },
     };
 
     let handTexture = null;
@@ -236,6 +395,9 @@ export default function FrostedHand3D({ onZoomChange }) {
 
     let scrollTimeout = null;
     let animFrameId = null;
+    let frameCount = 0;
+    let prevOffsetX = 0;
+    let prevOffsetY = -0.06;
     const clock = new THREE.Clock();
 
     const applyProximity = (target, duration = 0.5) => {
@@ -290,6 +452,10 @@ export default function FrostedHand3D({ onZoomChange }) {
     const handleResize = () => {
       renderer.setSize(window.innerWidth, window.innerHeight);
       uniforms.uResolution.value.set(window.innerWidth, window.innerHeight);
+      wipeCanvas.width = Math.max(256, Math.round(256 * (window.innerWidth / window.innerHeight)));
+      wipeCtx.fillStyle = '#000000';
+      wipeCtx.fillRect(0, 0, wipeCanvas.width, wipeCanvas.height);
+      wipeTexture.needsUpdate = true;
     };
 
     window.addEventListener('mousemove', handleMouseMove);
@@ -301,6 +467,7 @@ export default function FrostedHand3D({ onZoomChange }) {
 
     const renderLoop = () => {
       const t = clock.getElapsedTime();
+      uniforms.uTime.value = t;
 
       const tremorX = state.proximity > 0.5 ? (Math.random() - 0.5) * 0.008 : 0;
       const breathingY = Math.sin(t * 1.4) * 0.012;
@@ -314,6 +481,66 @@ export default function FrostedHand3D({ onZoomChange }) {
 
       uniforms.uZoom.value = state.proximity;
       uniforms.uHandScale.value = 0.96 + state.proximity * 0.14;
+
+      // Slowly re-condense rubbed mist without dropping downward (step every 4 frames avoids 8-bit stuck quantization)
+      frameCount += 1;
+      if (frameCount % 4 === 0) {
+        wipeCtx.globalCompositeOperation = 'source-over';
+        wipeCtx.fillStyle = 'rgba(0, 0, 0, 0.02)';
+        wipeCtx.fillRect(0, 0, wipeCanvas.width, wipeCanvas.height);
+      }
+
+      // Stamp hand-matched silhouette + horizontal drag streaks onto condensation map when pressing/moving
+      if (state.proximity > 0.25 && uniforms.uHasMap.value > 0.5) {
+        const ch = wipeCanvas.height;
+        const cw = wipeCanvas.width;
+        const handW = 0.72 * ch;
+        const handH = 0.91 * ch;
+        const pivotY = -0.45 * ch;
+
+        const currX = cw * 0.5 + uniforms.uHandOffset.value.x * ch;
+        const currY = ch - uniforms.uHandOffset.value.y * ch;
+        const dx = (uniforms.uHandOffset.value.x - prevOffsetX) * ch;
+        const dy = (uniforms.uHandOffset.value.y - prevOffsetY) * ch;
+
+        wipeCtx.save();
+        wipeCtx.globalAlpha = Math.min(0.45, state.proximity * 0.34);
+        wipeCtx.filter = 'blur(2px)';
+        wipeCtx.translate(currX, currY);
+        wipeCtx.translate(0, pivotY);
+        wipeCtx.rotate(-uniforms.uHandRotation.value);
+        wipeCtx.translate(0, -pivotY);
+        wipeCtx.scale(uniforms.uHandScale.value, uniforms.uHandScale.value);
+        wipeCtx.drawImage(img, -handW * 0.5, -handH, handW, handH);
+
+        // Draw subtle horizontal wipe streaks along finger/palm tracks when dragged horizontally
+        if (Math.abs(dx) > 0.35 || Math.abs(dy) > 0.35) {
+          const streakOffsets = [
+            [-0.25, -0.78],
+            [-0.06, -0.87],
+            [0.12, -0.82],
+            [0.31, -0.68],
+            [-0.37, -0.41],
+            [0.0, -0.52],
+          ];
+          wipeCtx.filter = 'none';
+          wipeCtx.strokeStyle = `rgba(255, 255, 255, ${Math.min(0.55, state.proximity * 0.45).toFixed(2)})`;
+          wipeCtx.lineWidth = 1.4;
+          wipeCtx.lineCap = 'round';
+          streakOffsets.forEach(([ox, oy]) => {
+            const sx = ox * handW;
+            const sy = oy * handH;
+            wipeCtx.beginPath();
+            wipeCtx.moveTo(sx - dx * 1.4, sy + dy * 0.3);
+            wipeCtx.lineTo(sx, sy);
+            wipeCtx.stroke();
+          });
+        }
+        wipeCtx.restore();
+      }
+      prevOffsetX = uniforms.uHandOffset.value.x;
+      prevOffsetY = uniforms.uHandOffset.value.y;
+      wipeTexture.needsUpdate = true;
 
       renderer.render(scene, camera);
       animFrameId = requestAnimationFrame(renderLoop);
@@ -332,6 +559,7 @@ export default function FrostedHand3D({ onZoomChange }) {
       window.removeEventListener('wheel', handleWheel);
       window.removeEventListener('resize', handleResize);
       if (handTexture) handTexture.dispose();
+      wipeTexture.dispose();
       material.dispose();
       quad.geometry.dispose();
       renderer.dispose();
