@@ -12,7 +12,7 @@ export default function App() {
 
   useEffect(() => {
     const proximityState = { value: 0, isPressed: false };
-    const blurState = { px: 10 };
+    const blurState = { px: 5 };
     let scrollTimeout = null;
 
     const ctx = gsap.context(() => {
@@ -71,8 +71,8 @@ export default function App() {
       const clamped = Math.max(0, Math.min(1, target));
       proximityState.value = clamped;
 
-      const targetScale = 1 + clamped * 0.12;
-      const targetBlur = 10 - clamped * 8; // 10px saat zoom out -> 2px saat zoom in
+      const targetScale = 1 + clamped * 0.24;
+      const targetBlur = 5 - clamped * 5; // 5px saat zoom out -> 0px saat zoom in
       const easeType = clamped > 0.5 ? 'power3.out' : 'sine.inOut';
 
       // Tremor effect when hand presses close to the glass
@@ -116,8 +116,9 @@ export default function App() {
         overwrite: 'auto',
         onUpdate: () => {
           if (imgRef.current) {
-            const contrast = 1.2 + ((10 - blurState.px) / 8) * 0.6;
-            imgRef.current.style.filter = `blur(${blurState.px.toFixed(1)}px) contrast(${contrast.toFixed(2)})`;
+            const zoomProgress = (5 - blurState.px) / 5;
+            const brightness = 1 - zoomProgress * 0.35;
+            imgRef.current.style.filter = `blur(${blurState.px.toFixed(1)}px) brightness(${brightness.toFixed(2)})`;
           }
         },
       });
@@ -213,15 +214,15 @@ export default function App() {
           ref={imgRef}
           className="pt-12 px-12 pb-0 will-change-transform"
           style={{
-            filter: 'blur(10px) contrast(1.2)',
+            filter: 'blur(5px)',
           }}
         >
-          <div className="translate-y-[24%]">
+          <div className="translate-y-[32%]">
             <img
               src={handImg}
               alt=""
               aria-hidden="true"
-              className="h-[112vh] w-auto max-w-none object-contain opacity-100"
+              className="h-[124vh] w-auto max-w-none object-contain opacity-100"
               style={{
                 maskImage:
                   'radial-gradient(ellipse 58% 60% at 50% 28%, black 26%, rgba(0,0,0,0.55) 50%, rgba(0,0,0,0.12) 72%, transparent 88%)',
