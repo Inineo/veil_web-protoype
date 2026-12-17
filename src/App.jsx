@@ -10,8 +10,9 @@ export default function App() {
   const contentRef = useRef(null);
 
   useEffect(() => {
-    const proximityState = { value: 0, scrollTarget: 0, isPressed: false };
-    const blurState = { px: 18 };
+    const proximityState = { value: 0, isPressed: false };
+    const blurState = { px: 12 };
+    let scrollTimeout = null;
 
     const ctx = gsap.context(() => {
       // Entrance animation
@@ -38,29 +39,29 @@ export default function App() {
     }, containerRef);
 
     // Zero-allocation quickTo setters for responsive mouse follow
-    const handXTo = gsap.quickTo(handRef.current, 'x', { duration: 0.45, ease: 'power2.out' });
-    const handYTo = gsap.quickTo(handRef.current, 'y', { duration: 0.45, ease: 'power2.out' });
+    const handXTo = gsap.quickTo(handRef.current, 'x', { duration: 0.3, ease: 'power2.out' });
+    const handYTo = gsap.quickTo(handRef.current, 'y', { duration: 0.3, ease: 'power2.out' });
     const handRotTo = gsap.quickTo(handRef.current, 'rotation', { duration: 0.6, ease: 'power2.out' });
     const glowXTo = gsap.quickTo(glowRef.current, 'x', { duration: 0.8, ease: 'power2.out' });
     const glowYTo = gsap.quickTo(glowRef.current, 'y', { duration: 0.8, ease: 'power2.out' });
 
-    const applyProximity = (target) => {
+    const applyProximity = (target, duration = 0.5) => {
       const clamped = Math.max(0, Math.min(1, target));
       proximityState.value = clamped;
 
-      const targetScale = 1 + clamped * 0.28;
-      const targetBlur = 18 - clamped * 12; // 18px -> 6px
+      const targetScale = 1 + clamped * 0.2;
+      const targetBlur = 12 - clamped * 9.5;
 
       gsap.to(handRef.current, {
         scale: targetScale,
-        duration: 0.6,
+        duration,
         ease: 'power2.out',
         overwrite: 'auto',
       });
 
       gsap.to(blurState, {
         px: targetBlur,
-        duration: 0.6,
+        duration,
         ease: 'power2.out',
         overwrite: 'auto',
         onUpdate: () => {
@@ -76,9 +77,9 @@ export default function App() {
       const normX = e.clientX / innerWidth - 0.5;
       const normY = e.clientY / innerHeight - 0.5;
 
-      handXTo(normX * innerWidth * 0.35);
-      handYTo(normY * innerHeight * 0.25);
-      handRotTo(normX * 12);
+      handXTo(normX * innerWidth * 0.65);
+      handYTo(Math.max(0, normY * 40));
+      handRotTo(normX * 14);
 
       glowXTo(normX * innerWidth * 0.4);
       glowYTo(normY * innerHeight * 0.4);
@@ -86,20 +87,25 @@ export default function App() {
 
     const handlePointerDown = () => {
       proximityState.isPressed = true;
-      applyProximity(1);
+      clearTimeout(scrollTimeout);
+      applyProximity(1, 0.45);
     };
 
     const handlePointerUp = () => {
       proximityState.isPressed = false;
-      applyProximity(proximityState.scrollTarget);
+      applyProximity(0, 1.2);
     };
 
-    const handleWheel = (e) => {
-      const delta = e.deltaY * 0.0012;
-      proximityState.scrollTarget = Math.max(0, Math.min(1, proximityState.scrollTarget + delta));
-      if (!proximityState.isPressed) {
-        applyProximity(proximityState.scrollTarget);
+    const handleWheel = () => {
+      if (proximityState.value < 1) {
+        applyProximity(1, 0.45);
       }
+      clearTimeout(scrollTimeout);
+      scrollTimeout = setTimeout(() => {
+        if (!proximityState.isPressed) {
+          applyProximity(0, 1.4);
+        }
+      }, 700);
     };
 
     window.addEventListener('mousemove', handleMouseMove);
@@ -109,6 +115,7 @@ export default function App() {
     window.addEventListener('wheel', handleWheel, { passive: true });
 
     return () => {
+      clearTimeout(scrollTimeout);
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('pointerdown', handlePointerDown);
       window.removeEventListener('pointerup', handlePointerUp);
@@ -145,24 +152,24 @@ export default function App() {
       {/* Diffused Hand Silhouette Behind Frosted Glass */}
       <div
         ref={handRef}
-        className="pointer-events-none absolute inset-0 flex items-end justify-center mix-blend-multiply will-change-transform"
-        style={{
-          maskImage: 'linear-gradient(to bottom, black 78%, transparent 100%)',
-          WebkitMaskImage: 'linear-gradient(to bottom, black 78%, transparent 100%)',
-        }}
+        className="pointer-events-none absolute inset-0 flex items-end justify-center mix-blend-multiply will-change-transform origin-bottom"
       >
         <div
           ref={imgRef}
-          className="p-12 will-change-transform"
+          className="pt-12 px-12 pb-0 will-change-transform"
           style={{
-            filter: 'contrast(2.8) brightness(1.35) blur(18px)',
+            filter: 'contrast(2.8) brightness(1.35) blur(12px)',
           }}
         >
           <img
             src={handImg}
             alt=""
             aria-hidden="true"
-            className="h-[84vh] w-auto max-w-none translate-y-[4%] object-contain opacity-85"
+            className="h-[76vh] w-auto max-w-none translate-y-[18%] object-contain opacity-85"
+            style={{
+              maskImage: 'linear-gradient(to bottom, black 72%, transparent 88%)',
+              WebkitMaskImage: 'linear-gradient(to bottom, black 72%, transparent 88%)',
+            }}
           />
         </div>
       </div>
