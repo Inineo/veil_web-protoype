@@ -4,55 +4,64 @@ import gsap from 'gsap';
 
 function traceHandPath(ctx) {
   ctx.beginPath();
-  // Start bottom-left of forearm
-  ctx.moveTo(285, 1240);
-  // Left forearm curving smoothly to wrist
-  ctx.bezierCurveTo(328, 1085, 360, 965, 364, 870);
-  // Left palm (pinky side) - slightly fuller palm
-  ctx.bezierCurveTo(356, 795, 336, 728, 318, 665);
+  // Bottom-left forearm
+  ctx.moveTo(295, 1240);
+  ctx.bezierCurveTo(328, 1085, 355, 955, 362, 865);
 
-  // Pinky finger (more natural length & angle, closer to ring finger)
-  ctx.bezierCurveTo(265, 608, 212, 548, 178, 502);
-  ctx.bezierCurveTo(162, 480, 188, 456, 210, 476);
-  ctx.bezierCurveTo(256, 518, 310, 566, 355, 598);
+  // Hypothenar (pinky-side palm edge)
+  ctx.bezierCurveTo(352, 790, 338, 725, 316, 662);
+
+  // Pinky finger (slimmer and shorter, natural slight curve)
+  ctx.bezierCurveTo(272, 618, 224, 578, 192, 544);
+  ctx.bezierCurveTo(174, 524, 160, 502, 152, 484);
+  ctx.bezierCurveTo(144, 466, 164, 448, 184, 462);
+  ctx.bezierCurveTo(210, 480, 242, 512, 274, 542);
+  ctx.bezierCurveTo(304, 570, 328, 590, 346, 602);
 
   // Webbing between pinky & ring
-  ctx.quadraticCurveTo(368, 604, 370, 588);
+  ctx.bezierCurveTo(358, 608, 370, 600, 368, 584);
 
-  // Ring finger
-  ctx.bezierCurveTo(348, 495, 322, 395, 304, 328);
-  ctx.bezierCurveTo(298, 298, 338, 286, 352, 314);
-  ctx.bezierCurveTo(378, 382, 405, 478, 426, 550);
+  // Ring finger (medium-slim, natural knuckle contour)
+  ctx.bezierCurveTo(350, 520, 332, 456, 314, 398);
+  ctx.bezierCurveTo(300, 352, 286, 316, 280, 286);
+  ctx.bezierCurveTo(274, 256, 314, 244, 328, 274);
+  ctx.bezierCurveTo(344, 310, 360, 354, 376, 406);
+  ctx.bezierCurveTo(392, 460, 406, 506, 420, 544);
 
   // Webbing between ring & middle
-  ctx.quadraticCurveTo(436, 560, 446, 548);
+  ctx.bezierCurveTo(428, 558, 442, 556, 446, 540);
 
-  // Middle finger (tallest)
-  ctx.bezierCurveTo(450, 440, 456, 318, 460, 240);
-  ctx.bezierCurveTo(462, 206, 506, 206, 510, 240);
-  ctx.bezierCurveTo(516, 318, 520, 440, 522, 548);
+  // Middle finger (tallest, balanced thickness)
+  ctx.bezierCurveTo(448, 474, 446, 400, 446, 328);
+  ctx.bezierCurveTo(446, 276, 444, 236, 446, 206);
+  ctx.bezierCurveTo(448, 170, 498, 168, 502, 206);
+  ctx.bezierCurveTo(506, 244, 506, 288, 510, 346);
+  ctx.bezierCurveTo(514, 414, 518, 484, 522, 540);
 
   // Webbing between middle & index
-  ctx.quadraticCurveTo(532, 560, 544, 548);
+  ctx.bezierCurveTo(528, 556, 544, 556, 552, 542);
 
-  // Index finger
-  ctx.bezierCurveTo(572, 462, 604, 365, 626, 300);
-  ctx.bezierCurveTo(638, 270, 678, 282, 670, 314);
-  ctx.bezierCurveTo(648, 388, 622, 488, 602, 578);
+  // Index finger (fuller/sturdier than ring & pinky, natural gentle curve)
+  ctx.bezierCurveTo(570, 484, 588, 418, 608, 354);
+  ctx.bezierCurveTo(620, 314, 632, 278, 642, 250);
+  ctx.bezierCurveTo(652, 214, 704, 224, 698, 262);
+  ctx.bezierCurveTo(690, 304, 678, 354, 664, 410);
+  ctx.bezierCurveTo(648, 472, 630, 532, 616, 584);
 
-  // Webbing between index & thumb (natural saddle curve)
-  ctx.bezierCurveTo(616, 635, 636, 695, 676, 704);
-  ctx.bezierCurveTo(702, 710, 728, 688, 752, 654);
+  // Deep organic saddle webbing between index & thumb
+  ctx.bezierCurveTo(622, 632, 646, 690, 684, 698);
+  ctx.bezierCurveTo(714, 704, 742, 678, 770, 640);
 
-  // Thumb (closer & more balanced proportion)
-  ctx.bezierCurveTo(776, 622, 804, 594, 836, 584);
-  ctx.bezierCurveTo(866, 574, 886, 600, 868, 628);
-  ctx.bezierCurveTo(846, 660, 824, 695, 798, 732);
+  // Thumb (fuller fleshy pad, realistic IP joint bend)
+  ctx.bezierCurveTo(796, 606, 828, 580, 864, 570);
+  ctx.bezierCurveTo(896, 562, 914, 590, 892, 618);
+  ctx.bezierCurveTo(866, 652, 842, 688, 814, 728);
 
-  // Outer thumb & thenar eminence curving down to wrist
-  ctx.bezierCurveTo(768, 778, 724, 822, 674, 872);
-  ctx.bezierCurveTo(638, 908, 614, 960, 596, 1025);
-  ctx.bezierCurveTo(578, 1090, 564, 1158, 550, 1240);
+  // Outer thumb MCP knuckle & thenar eminence curving to wrist
+  ctx.bezierCurveTo(790, 760, 772, 788, 738, 818);
+  ctx.bezierCurveTo(698, 854, 648, 884, 622, 932);
+  ctx.bezierCurveTo(598, 974, 584, 1036, 568, 1116);
+  ctx.bezierCurveTo(558, 1166, 550, 1208, 542, 1240);
 
   ctx.closePath();
 }
@@ -95,18 +104,18 @@ function createHandTexture() {
   const medData = renderBlurredMask(width, height, 14, drawSolidHand);
   const heavyData = renderBlurredMask(width, height, 28, drawSolidHand);
 
-  // Contact map: fingertips + outer thumb + heel of palm press closest to glass
+  // Contact map: fingertips & palm press glass; mid-finger segments arch away (more blurred)
   const contactData = renderBlurredMask(width, height, 22, (ctx) => {
     const spots = [
-      // Pinky, ring, middle, index, thumb tips
-      [192, 488, 56, 1.0],
-      [325, 310, 58, 1.0],
-      [485, 230, 62, 1.0],
-      [648, 300, 60, 1.0],
-      [848, 602, 62, 1.0],
-      // Upper & lower heel of palm
-      [505, 760, 135, 0.72],
-      [470, 625, 115, 0.45],
+      // Fingertips only (pinky, ring, middle, index, thumb)
+      [172, 478, 54, 1.0],
+      [304, 272, 58, 1.0],
+      [475, 198, 62, 1.0],
+      [668, 248, 62, 1.0],
+      [855, 598, 64, 1.0],
+      // Dominant palm & heel of palm
+      [500, 645, 175, 0.98],
+      [505, 765, 155, 0.9],
     ];
 
     spots.forEach(([cx, cy, r, strength]) => {
@@ -179,8 +188,8 @@ const fragmentShader = /* glsl */ `
   }
 
   void main() {
-    // Slimmer horizontal aspect so the hand and palm aren't wide/fat
-    vec2 handAspect = vec2(0.64, 0.96);
+    // Balanced aspect so fingers look naturally full without looking wide
+    vec2 handAspect = vec2(0.70, 0.96);
     vec2 uv = toHandUv(vUv, handAspect);
 
     if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
@@ -195,28 +204,28 @@ const fragmentShader = /* glsl */ `
     float contact = data.a;
 
     // Arm naturally recedes backward from the glass toward the bottom
-    float armDepth = smoothstep(0.02, 0.52, uv.y);
+    float armDepth = smoothstep(0.06, 0.46, uv.y);
 
-    // Previous dreamy blur transition on zoom with slightly better visibility at rest
-    float proximity = mix(0.28, 0.94, uZoom);
-    float localSharpness = clamp(contact * (0.55 + 0.45 * uZoom) + mix(0.08, 0.35, uZoom), 0.0, 1.0);
+    // At rest: soft misty silhouette; on zoom: fingertips & palm press sharply while mid-fingers stay softer
+    float proximity = mix(0.28, 1.0, uZoom);
+    float localSharpness = clamp(contact * (0.55 + 0.45 * uZoom) + mix(0.05, 0.25, uZoom), 0.0, 1.0);
     localSharpness *= armDepth;
 
     // Smoothly blend between heavy mist -> medium diffusion -> sharp contact
-    float wSharp = smoothstep(0.42, 0.95, localSharpness);
-    float wMed = smoothstep(0.08, 0.58, localSharpness) * (1.0 - wSharp);
+    float wSharp = smoothstep(0.38, 0.88, localSharpness);
+    float wMed = smoothstep(0.08, 0.54, localSharpness) * (1.0 - wSharp);
     float wHeavy = 1.0 - wSharp - wMed;
 
     float silhouette = sharpMask * wSharp + medMask * wMed + heavyMask * wHeavy;
 
-    // Natural conical fade along the forearm
-    float bottomFade = smoothstep(0.02, 0.38, uv.y);
-    float alpha = silhouette * mix(0.82, 0.96, uZoom) * mix(0.35, 1.0, bottomFade);
+    // Natural conical fade along the lower wrist/forearm reaching 0.0 cleanly before texture edge
+    float bottomFade = smoothstep(0.04, 0.28, uv.y);
+    float alpha = silhouette * mix(0.84, 1.0, uZoom) * bottomFade;
 
-    // Subtle warm skin-shadow tint at the sharpest contact points (like backlit frosted glass)
-    vec3 mistColor = vec3(0.11, 0.115, 0.125);
-    vec3 contactColor = vec3(0.06, 0.025, 0.02);
-    vec3 color = mix(mistColor, contactColor, wSharp * (0.5 + 0.5 * proximity));
+    // Deep, near-black shadow at contact points so it feels pressed against the glass
+    vec3 mistColor = vec3(0.055, 0.058, 0.065);
+    vec3 contactColor = vec3(0.008, 0.006, 0.008);
+    vec3 color = mix(mistColor, contactColor, clamp(wSharp * 0.85 + proximity * 0.35, 0.0, 1.0));
 
     gl_FragColor = vec4(color, alpha);
   }
@@ -266,7 +275,7 @@ export default function FrostedHand3D({ onZoomChange }) {
     const state = {
       targetX: 0,
       targetY: -0.06,
-      targetRot: 0,
+      targetRot: 0.1,
       proximity: 0,
       isPressed: false,
     };
@@ -293,8 +302,9 @@ export default function FrostedHand3D({ onZoomChange }) {
       const normY = e.clientY / window.innerHeight - 0.5;
 
       state.targetX = normX * aspect * 0.65;
+      // Stay anchored at bottom for middle/bottom; reach upward when cursor is near top
       state.targetY = normY < -0.15 ? -0.06 - (normY + 0.15) * 0.28 : -0.06;
-      state.targetRot = -normX * 0.22;
+      state.targetRot = 0.1 - normX * 0.22;
     };
 
     const handlePointerDown = (e) => {
