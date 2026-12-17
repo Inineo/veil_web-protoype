@@ -85,6 +85,24 @@ function createHandTextureFromImage(img) {
   return texture;
 }
 
+function createPalmWipeImage(img) {
+  const canvas = document.createElement('canvas');
+  canvas.width = img.width;
+  canvas.height = img.height;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(img, 0, 0);
+
+  // Fade the arm out through its silhouette instead of cutting it with a rectangle.
+  ctx.globalCompositeOperation = 'destination-in';
+  const wristFade = ctx.createLinearGradient(0, img.height * 0.72, 0, img.height * 0.90);
+  wristFade.addColorStop(0, 'rgba(0, 0, 0, 1)');
+  wristFade.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = wristFade;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.globalCompositeOperation = 'source-over';
+  return canvas;
+}
+
 const vertexShader = /* glsl */ `
   varying vec2 vUv;
   void main() {
@@ -272,8 +290,8 @@ const fragmentShader = /* glsl */ `
     // Smooth rubbed-condensation trail from uWipeMap + fine horizontal wipe streaks
     float rawWipe = texture2D(uWipeMap, vUv).r;
     float rubbed = smoothstep(0.05, 0.88, rawWipe);
-    float hStreaks = noise(vec2(vUv.x * 12.0, vUv.y * 260.0));
-    float rubPattern = mix(1.0, 0.65 + 0.55 * hStreaks, rubbed);
+    float hStreaks = noise(vec2(vUv.x * 10.0, vUv.y * 36.0));
+    float rubPattern = mix(1.0, 0.55 + 0.6 * hStreaks, rubbed);
     float rubbedEffective = clamp(rubbed * rubPattern, 0.0, 1.0);
     float dropStay = 1.0 - rubbedEffective * 0.92;
 
@@ -397,12 +415,14 @@ export default function FrostedHand3D({ onZoomChange }) {
     };
 
     let handTexture = null;
+    let palmWipeImage = null;
     let isDisposed = false;
     const img = new Image();
     img.src = handRefImg;
     img.onload = () => {
       if (isDisposed) return;
       handTexture = createHandTextureFromImage(img);
+      palmWipeImage = createPalmWipeImage(img);
       uniforms.uHandMap.value = handTexture;
       uniforms.uHasMap.value = 1;
     };
@@ -524,7 +544,7 @@ export default function FrostedHand3D({ onZoomChange }) {
       }
 
       // Stamp hand-matched silhouette + horizontal drag streaks onto condensation map when pressing/moving
-      if (state.proximity > 0.25 && uniforms.uHasMap.value > 0.5) {
+      if (state.proximity > 0.25 && uniforms.uHasMap.value > 0.5 && palmWipeImage) {
         const ch = wipeCanvas.height;
         const cw = wipeCanvas.width;
         const handW = 0.72 * ch;
@@ -544,27 +564,25 @@ export default function FrostedHand3D({ onZoomChange }) {
         wipeCtx.rotate(-uniforms.uHandRotation.value);
         wipeCtx.translate(0, -pivotY);
         wipeCtx.scale(uniforms.uHandScale.value, uniforms.uHandScale.value);
-        wipeCtx.drawImage(img, -handW * 0.5, -handH, handW, handH);
+        wipeCtx.drawImage(palmWipeImage, -handW * 0.5, -handH, handW, handH);
 
         // Draw subtle horizontal wipe streaks along finger/palm tracks when dragged horizontally
         if (Math.abs(dx) > 0.35 || Math.abs(dy) > 0.35) {
           const streakOffsets = [
-            [-0.25, -0.78],
-            [-0.06, -0.87],
-            [0.12, -0.82],
-            [0.31, -0.68],
-            [-0.37, -0.41],
-            [0.0, -0.52],
+            [-0.25, -0.78, 0.95],
+            [0.12, -0.82, 0.72],
+            [0.0, -0.52, 0.5],
           ];
           wipeCtx.filter = 'none';
-          wipeCtx.strokeStyle = `rgba(255, 255, 255, ${Math.min(0.55, state.proximity * 0.45).toFixed(2)})`;
+          wipeCtx.globalAlpha = Math.min(1.0, state.proximity);
           wipeCtx.lineWidth = 1.4;
           wipeCtx.lineCap = 'round';
-          streakOffsets.forEach(([ox, oy]) => {
+          streakOffsets.forEach(([ox, oy, opacity]) => {
             const sx = ox * handW;
             const sy = oy * handH;
+            wipeCtx.strokeStyle = `rgba(255, 255, 255, ${Math.min(0.55, state.proximity * opacity).toFixed(2)})`;
             wipeCtx.beginPath();
-            wipeCtx.moveTo(sx - dx * 1.4, sy + dy * 0.3);
+            wipeCtx.moveTo(sx - dx * 1.15, sy + dy * 0.3);
             wipeCtx.lineTo(sx, sy);
             wipeCtx.stroke();
           });
